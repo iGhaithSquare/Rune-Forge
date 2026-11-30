@@ -275,7 +275,8 @@ void update_file_explorer_element(panel_element* Self){
     panel* Panel = Self->Parent;
     panel_button* Button1 = (panel_button*)Panel->Elements[1];
     poll_root_node(fe);
-    if(Panel==Panel->Registry->Focused&&Panel==Panel->Registry->Hovered){
+    panel_registry* Reg= Panel->Registry;
+    if(Panel==Reg->Focused){
         if(is_key_just_pressed(RUNEFORGE_MOUSE_BUTTON_LEFT)){
             short MX = get_mouse_X()-Panel->X;
             short MY = get_mouse_Y()-Panel->Y;
@@ -291,14 +292,28 @@ void update_file_explorer_element(panel_element* Self){
                 fe->Selected=NULL;
             }
             else if (Node&&MX>=3&&MX<Node->Text_Sprite.Width+3){
-                if(fe->Selected==Node&&Node->Data&1){
-                    fe->Selected=NULL;
-                    fe->Current=Node;
-                }
-                fe->Selected = Node;
                 file_explorer_button_data* Data = (file_explorer_button_data*)Button1->Button_Data;
                 Data->Selected=Node;
                 Data->Type=get_asset_type(Node->File_Path);
+                if(fe->Selected==Node){
+                    if(Node->Data&1){
+                        fe->Selected=NULL;
+                        fe->Current=Node;
+                    }
+                    else{
+                        Reg->Payload.Data=Data->Selected->File_Path;
+                        switch (Data->Type){
+                        case ASSET_TYPE_SCENE:
+                            Reg->Payload.Type=ASSET_TYPE_SCENE;
+                            break;
+                        
+                        default:
+                            Reg->Payload.Type=-1;
+                            break;
+                        }
+                    }
+                }
+                fe->Selected = Node;
                 update_button_selected(Button1);
             }
 

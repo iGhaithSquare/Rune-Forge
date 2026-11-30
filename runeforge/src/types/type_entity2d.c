@@ -1,5 +1,6 @@
 #include "type_entity2d.h"
-
+#include <string.h>
+#include <stdlib.h>
 void type_entity2d_poll(entity* self){    
     type_entity2d* E=(type_entity2d*)self;
     entity* parent_entity=self->Parent;
@@ -12,7 +13,7 @@ void type_entity2d_poll(entity* self){
         E->Is_Parent_2d=0;
         E->Parent=parent_entity;
         while(Info){
-            if(Info==&Type_Entity2D){
+            if(strcmp(Info->Name,"Entity2D")==0){
                 E->Is_Parent_2d=1;
                 break;
             }
@@ -38,17 +39,22 @@ static property_info Entity2D_Props[] = {
     {"Y",PROPERTY_TYPE_DOUBLE,offsetof(type_entity2d,rY),NULL,NULL,NULL},
     {"Z",PROPERTY_TYPE_INT,offsetof(type_entity2d,rZ),NULL,NULL,NULL},
 };
-type_info Type_Entity2D = {
-    .Name= "Entity2D",
-    .Parent= &Type_Entity,
-    .Size=sizeof(type_entity2d),
-    .Create= NULL,
-    .Destroy=NULL,
-    .Poll=type_entity2d_poll,
-    .Update= NULL,
-    .Render=NULL,
-    .OnEvent=NULL,
-    .Properties=Entity2D_Props,
-    .Property_Count=3,
-    .Flags=0
-};
+
+type_info* create_type_entity2d(){
+    type_info *Type_Entity2D = malloc(sizeof(type_info));
+    *Type_Entity2D = (type_info){
+        .Name= "Entity2D",
+        .Parent= TypeDB_Get("Entity"),
+        .Size=sizeof(type_entity2d),
+        .Create= NULL,
+        .Destroy=NULL,
+        .Poll=type_entity2d_poll,
+        .Update= NULL,
+        .Render=NULL,
+        .OnEvent=NULL,
+        .Properties=Entity2D_Props,
+        .Property_Count=3,
+        .Flags=0
+    };
+    return Type_Entity2D;
+}

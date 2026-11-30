@@ -31,6 +31,7 @@ typedef  struct property_info{
     void *Default_Value;
 } property_info;
 //todo make property arrays heterogeneous objects
+typedef struct type_bucket type_bucket;
 typedef struct type_info{
     const char* Name;
     struct type_info* Parent;
@@ -44,7 +45,16 @@ typedef struct type_info{
     property_info *Properties;
     size_t Property_Count;
     unsigned Flags;
+    type_bucket* Type_Bucket;
 }type_info;
+
+typedef struct type_bucket{
+    const char* Name;
+    type_info *Type;
+    entity **Entities;
+    size_t Count;
+    size_t Cap;
+}type_bucket;
 //todo one single typeinfo that handles all the property arrays confounded with the type
 struct entity{
     size_t ID;
@@ -67,7 +77,7 @@ RUNEFORGE_API void render_entity(entity* Self);
 RUNEFORGE_API entity* get_child(entity* Self,size_t id);
 RUNEFORGE_API void TypeDB_Register(type_info* Type);
 RUNEFORGE_API void Destroy_TypeDB(void);
-RUNEFORGE_API type_info** Get_Entity_Types(size_t* Count);
+RUNEFORGE_API type_bucket** Get_Entity_Types(size_t* Count);
 RUNEFORGE_API void TypeDB_Clear(void);
 RUNEFORGE_API type_info* TypeDB_Get(const char* name);
 RUNEFORGE_API entity* deserialize_sub_registry(const char* path);

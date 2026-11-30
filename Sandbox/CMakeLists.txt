@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.10)
 
-set(ENG_DIR "C:/dev/Visual Studio Code/Rune-Forge/bin/Debug/EDITOR/")
+set(ENG_DIR "C:/dev/C/Visual Studio Code/Rune-Forge/bin/Debug/EDITOR/")
 set(PROJ_NAME "Sandbox")
 file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS "src/*.c")
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/../bin/)

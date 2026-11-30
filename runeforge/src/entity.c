@@ -3,7 +3,7 @@
 #include <string.h>
 #include <stdio.h>
 typedef struct type_registry{
-    type_info** Types;
+    type_bucket **Type_Buckets;
     size_t Count;
     size_t Cap;
 }type_registry;
@@ -11,18 +11,21 @@ static type_registry* g_types= NULL;
 type_info* TypeDB_Get(const char* name){
     if(!g_types) return NULL;   
     for (size_t i=0;i<g_types->Count;i++){
-        type_info *n=g_types->Types[i];
+        type_info *n=g_types->Type_Buckets[i]->Type;
         if(strcmp(n->Name,name)==0)
             return n; 
     }
     return NULL;
 }
 void TypeDB_Clear(void){
-    if(!g_types||!g_types->Types) return;
-    for(size_t i=0;i<g_types->Count;i++)
-        g_types->Types[i]=NULL;
-    g_types->Count=0;
-
+    if(!g_types||!g_types->Type_Buckets) return;
+    for(size_t i=0;i<g_types->Count;i++){
+        type_bucket *B=g_types->Type_Buckets[i];
+        type_info *T=B->Type;
+        if(!T) continue;
+        free(T);
+        B->Type=NULL;
+    }
 }
 void TypeDB_Register(type_info* Type){
     if(!Type||!Type->Name)
@@ -30,21 +33,44 @@ void TypeDB_Register(type_info* Type){
     if(g_types==NULL){
         g_types=(type_registry*)malloc(sizeof(type_registry));
         GAVEN_ASSERT(g_types,"Couldnt allocate memory to type registry");
-        g_types->Types=NULL;
+        g_types->Type_Buckets=(type_bucket**)malloc(sizeof(type_bucket*));
         g_types->Cap=0;
         g_types->Count=0;
     }
+    for(size_t i=0;i<g_types->Count;i++){
+        type_bucket* B=g_types->Type_Buckets[i];
+        if(strcmp(B->Name,Type->Name)==0){
+            B->Type=Type;
+            Type->Type_Bucket=B;
+            return;
+        }
+    }
     if(g_types->Count>=g_types->Cap){
         g_types->Cap=(g_types->Cap)?g_types->Cap*2:16;
-        type_info** temp =(type_info**)realloc(g_types->Types,sizeof(type_info*)*g_types->Cap);
-        GAVEN_ASSERT(temp,"Couldnt allocate memory to type");
-        g_types->Types=temp;
+        type_bucket** b_temp =(type_bucket**)realloc(g_types->Type_Buckets,sizeof(type_bucket*)*g_types->Cap);
+        GAVEN_ASSERT(b_temp,"Couldnt allocate memory to type");
+        g_types->Type_Buckets=b_temp;
     }
-    g_types->Types[g_types->Count++]=Type;
+    type_bucket* B=malloc(sizeof(type_bucket));
+    B->Type=Type;
+    B->Name=strdup(Type->Name);
+    B->Cap=16;
+    B->Count=0;
+    B->Entities=(entity**)malloc(sizeof(entity*)*B->Cap);
+    GAVEN_ASSERT(B->Entities,"Couldnt allocate memory to type bucket"); 
+    Type->Type_Bucket=B;
+    g_types->Type_Buckets[g_types->Count++]=B;
 }
 void Destroy_TypeDB(void){
     if(!g_types) return;
-    free(g_types->Types);
+    for(size_t i =0;i<g_types->Count;i++){
+        type_bucket* B=g_types->Type_Buckets[i];
+        free(B->Type);
+        free(B->Entities);
+        free((void*)B->Name);
+        free(B);
+    }
+    free(g_types->Type_Buckets);
     free(g_types);
     g_types=NULL;
 }
@@ -77,11 +103,57 @@ void deserialize_into_entity(const char* path,entity* Entity){
     GAVEN_ASSERT(root,"Couldnt deserialize for some reason");
     free(buffer);
     cJSON* obj=cJSON_GetObjectItem(root,"Root");
-    deserialize_entity(obj,Entity);
+    if(Entity->Parent==NULL)
+        deserialize_entity(obj,Entity);
+    else{
+        cJSON* children =cJSON_GetObjectItem(obj,"Children");    
+        if (children&&cJSON_IsArray(children)){
+            int child_count=cJSON_GetArraySize(children);
+            for (int i =0;i<child_count;i++){
+                cJSON* Child=cJSON_GetArrayItem(children,i);
+                deserialize_entity(Child,Entity);
+            }
+        }
+    }
+    //todo local and global variables
     cJSON_Delete(root);
 }
 //todo guard against infinite recursion
 entity* create_entity(entity* Parent,const char* Type_Name,const char* Entity_Name,char* Path){
+    if(!Type_Name){
+        FILE *f = fopen(Path,"r");
+        GAVEN_ASSERT(f,"Failed to open file %s",Path);
+        size_t cap=0;
+        size_t size=0;
+        char* buffer=NULL;
+        size_t n=0;
+        do{
+            size+=n;
+            if(size>=cap){
+                cap=(cap?cap*2:4096);
+                char* temp = (char*)realloc(buffer,cap);
+                GAVEN_ASSERT(temp,"Failed to allocate memory to read file %s",Path);
+                buffer=temp;
+            }
+        }while((n=fread(buffer+size,1,cap-size,f))>0);
+        fclose(f);
+        if(size>=cap){
+            cap+=1;
+            char* temp = (char*)realloc(buffer,cap);
+            GAVEN_ASSERT(temp,"Failed to allocate memory to read file %s",Path);
+            buffer=temp;
+        }
+        buffer[size]='\0';
+        cJSON *root=cJSON_Parse(buffer);
+        GAVEN_ASSERT(root,"Couldnt deserialize for some reason");
+        free(buffer);
+        cJSON* obj=cJSON_GetObjectItem(root,"Root");
+        Type_Name=cJSON_GetObjectItem(obj,"Type")->valuestring;
+        if(!Entity_Name) Entity_Name=cJSON_GetObjectItem(obj,"Name")->valuestring;
+        entity* e=create_entity(Parent,Type_Name,Entity_Name,Path);
+        cJSON_Delete(root);
+        return e;
+    }
     type_info *type=TypeDB_Get(Type_Name);
     if(!type) return NULL;
     entity *e =(entity*)calloc(1,type->Size);
@@ -90,12 +162,23 @@ entity* create_entity(entity* Parent,const char* Type_Name,const char* Entity_Na
     e->Cap=0;
     GAVEN_ASSERT(e,"Couldnt create entity of type %s",Type_Name);
     e->Type = type;
-    e->Type_Name= strdup(Type_Name);
+        e->Type_Name= strdup(Type_Name);
     e->Name = Entity_Name?strdup(Entity_Name):strdup(Type_Name);
     e->Path=Path;
+    add_entity_child(Parent,e);
     if (Path)
         deserialize_into_entity(Path,e);
-    add_entity_child(Parent,e);
+    while(type){
+        type_bucket* B=type->Type_Bucket;
+        if(B->Count>=B->Cap){
+            B->Cap*=2;
+            entity** temp = (entity**)realloc(B->Entities,sizeof(entity*)*B->Cap);
+            GAVEN_ASSERT(temp,"Failed to allocate memory to entity type bucket");
+            B->Entities=temp;
+        }
+        B->Entities[B->Count++]=e;
+        type=type->Parent;
+    }
     return e;
 }
 
@@ -137,14 +220,26 @@ void free_child(entity *Parent,entity *Entity){
         free(Entity->Path);
     free(Entity->Name);
     
-    if(TypeDB_Get(Entity->Type_Name)&&Entity->Type->Destroy){
-        free(Entity->Type_Name);
-        Entity->Type->Destroy(Entity);
+    type_info* T=Entity->Type;
+    if(T&&T->Destroy){
+        T->Destroy(Entity);
     }
-    else{
-        free(Entity->Type_Name);
-        free(Entity);
+    free(Entity->Type_Name);
+    while(T){
+        type_bucket* B=T->Type_Bucket;
+        size_t i;
+        GAVEN_ASSERT(B->Count,"trying to remove an entity from an empty bucket");
+        for(i=B->Count;i>0;i--)
+            if(B->Entities[i-1]==Entity)
+                break;
+        GAVEN_ASSERT(i,"trying to remove an entity from a bucket that doesnt contain it");
+        i--;
+        B->Entities[i]=B->Entities[B->Count-1];
+        B->Entities[B->Count-1]=NULL;
+        B->Count--;
+        T=T->Parent;
     }
+    free(Entity);
     Entity=NULL;
 }
 
@@ -235,10 +330,10 @@ void render_entity(entity* Self){
         render_entity(E);
     }
 }
-type_info** Get_Entity_Types(size_t* Count){
+type_bucket** Get_Entity_Types(size_t* Count){
     if(!g_types) return NULL;
     *Count=g_types->Count;
-    return g_types->Types;
+    return g_types->Type_Buckets;
 }
 entity* get_child(entity* Self,size_t id){
     if(id>=Self->Count) return NULL;

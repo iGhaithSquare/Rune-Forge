@@ -6,5 +6,5 @@ typedef struct type_sprite{
     size_t SpriteID;
     uint8_t Dirty;
 }type_sprite;
-extern type_info Type_Sprite;
+type_info* create_type_sprite();
 #endif

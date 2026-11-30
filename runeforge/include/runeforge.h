@@ -581,6 +581,14 @@ typedef struct type_info{
     size_t Property_Count;
     unsigned Flags;
 }type_info;
+
+typedef struct type_bucket{
+    const char* Name;
+    type_info *Type;
+    entity **Entities;
+    size_t Count;
+    size_t Cap;
+}type_bucket;
 //todo one single typeinfo that handles all the property arrays confounded with the type
 struct entity{
     size_t ID;
@@ -603,7 +611,7 @@ RUNEFORGE_API void render_entity(entity* Self);
 RUNEFORGE_API entity* get_child(entity* Self,size_t id);
 RUNEFORGE_API void TypeDB_Register(type_info* Type);
 RUNEFORGE_API void Destroy_TypeDB(void);
-RUNEFORGE_API type_info** Get_Entity_Types(size_t* Count);
+RUNEFORGE_API type_bucket** Get_Entity_Types(size_t* Count);
 RUNEFORGE_API void TypeDB_Clear(void);
 RUNEFORGE_API type_info* TypeDB_Get(const char* name);
 RUNEFORGE_API entity* deserialize_sub_registry(const char* path);
@@ -836,4 +844,31 @@ create_layer_phase(Update,2);
 #ifndef REGISTER_TYPE_H
 #define REGISTER_TYPE_H
 RUNEFORGE_API void register_types(void);
+#endif
+
+#ifndef ENTITY_TYPE_H
+#define ENTITY_TYPE_H
+typedef struct type_entity{
+    entity Base;
+}type_entity;
+#endif
+#ifndef ENTITY2D_TYPE_H
+#define ENTITY2D_TYPE_H
+typedef struct type_entity2d{
+    type_entity Base;
+    uint8_t Is_Parent_2d;
+    entity* Parent;
+    double rX,rY;
+    int rZ;
+    int Z;
+    double X,Y;
+}type_entity2d;
+#endif
+#ifndef SPRITE_TYPE_H
+#define SPRITE_TYPE_H
+typedef struct type_sprite{
+    type_entity2d Base;
+    size_t SpriteID;
+    uint8_t Dirty;
+}type_sprite;
 #endif

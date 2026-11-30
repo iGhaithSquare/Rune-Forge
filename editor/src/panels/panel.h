@@ -5,6 +5,10 @@
 #include <runeforge.h>
 typedef struct panel panel;
 typedef struct panel_element panel_element;
+typedef struct panel_payload{
+    void* Data;
+    asset_type Type;
+}panel_payload;
 typedef struct panel_data {
     const char* Name;
     short Min_Width;
@@ -33,6 +37,7 @@ typedef struct panel_registry{
     size_t Cap;
     panel* Focused;
     panel* Hovered;
+    panel_payload Payload;
 }panel_registry;
 struct panel{
     panel_data Data;
@@ -40,14 +45,15 @@ struct panel{
     uint8_t Is_Resizing;
     uint8_t Is_Dirty;
     uint8_t Remove;
-    char *Background_String;
     sprite Background_Sprite;
     panel_neighbors Panel_Neighbors;
     panel_element **Elements;
     size_t Count;
     size_t Cap;
+    char *Background_String;
     short X;
     short Y;
+    panel_payload Payload;
     panel_registry* Registry;
 };
 panel_registry* create_panel_registry();

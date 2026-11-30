@@ -10,5 +10,5 @@ typedef struct type_entity2d{
     int Z;
     double X,Y;
 }type_entity2d;
-extern type_info Type_Entity2D;
+type_info* create_type_entity2d();
 #endif

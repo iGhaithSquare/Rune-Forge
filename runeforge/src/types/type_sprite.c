@@ -1,4 +1,5 @@
 #include "type_sprite.h"
+#include <stdlib.h>
 void type_sprite_render(entity* self){    
     type_sprite* Sprite=(type_sprite*)self;
     sprite S=get_game_sprite(Sprite->SpriteID);
@@ -8,17 +9,22 @@ void type_sprite_render(entity* self){
 static property_info Sprite_Props[] = {
     {"Sprite",PROPERTY_TYPE_SIZET,offsetof(type_sprite,SpriteID),NULL,NULL,NULL},
 };
-type_info Type_Sprite = {
-    .Name= "Sprite",
-    .Parent= &Type_Entity2D,
-    .Size=sizeof(type_sprite),
-    .Create= NULL,
-    .Destroy=NULL,
-    .Poll=NULL,
-    .Update= NULL,
-    .Render=type_sprite_render,
-    .OnEvent=NULL,
-    .Properties=Sprite_Props,
-    .Property_Count=1,
-    .Flags=0
-};
+
+type_info* create_type_sprite(){
+    type_info *Type_Sprite = malloc(sizeof(type_info));
+    *Type_Sprite = (type_info){
+        .Name= "Sprite",
+        .Parent= TypeDB_Get("Entity2D"),
+        .Size=sizeof(type_sprite),
+        .Create= NULL,
+        .Destroy=NULL,
+        .Poll=NULL,
+        .Update= NULL,
+        .Render=type_sprite_render,
+        .OnEvent=NULL,
+        .Properties=Sprite_Props,
+        .Property_Count=1,
+        .Flags=0
+    };
+    return Type_Sprite;
+}

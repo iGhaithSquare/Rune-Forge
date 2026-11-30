@@ -4,5 +4,5 @@
 typedef struct type_entity{
     entity Base;
 }type_entity;
-extern type_info Type_Entity;
+type_info* create_type_entity();
 #endif

@@ -74,7 +74,7 @@ void scene_explorer_add_child_impl(panel_button* Self){
     scene_explorer_element* E=(scene_explorer_element*)Self->Button_Data;
     panel* Panel=Self->Base.Parent;
     size_t Count=0;
-    type_info** types= Get_Entity_Types(&Count);
+    type_bucket** type_buckets= Get_Entity_Types(&Count);
     if(!Count) {
         GAVEN_WARN("COULDNT FIND ANY ENTITY TYPES");
         return;
@@ -89,11 +89,11 @@ void scene_explorer_add_child_impl(panel_button* Self){
     panel_registry* Reg = Self->Base.Parent->Registry;
     for(size_t i=0;i<Count;i++){
         scene_add_entity_button* Button_Data = &E->Add_Entity_Button[i];
-        Button_Data->Type=types[i];
+        Button_Data->Type=type_buckets[i]->Type;
         Button_Data->Inspector=E->Inspector;
         Button_Data->Selected=E->Selected_Right?E->Selected_Right->Entity:E->Registry->Root;
         Button_Data->Reg=E->Registry;
-        panel_button* B=create_panel_button(1,i+1,types[i]->Name,48,Button_Data,scene_add_child_impl);
+        panel_button* B=create_panel_button(1,i+1,type_buckets[i]->Name,48,Button_Data,scene_add_child_impl);
         add_element_to_panel(P,&B->Base);
     }
     panel_button* Button = create_panel_button(20,28,"Cancle",10,P,scene_cancle_popup_panel);
@@ -153,30 +153,17 @@ void scene_explorer_show_rename_entity_impl(panel_button* Self){
     Panel->Remove=1;
 }
 
-void scene_add_subscene_as_child_impl(panel_button* Self){
-    panel* P=Self->Base.Parent;
-    P->Remove=1;
-    return;
-}
-void scene_explorer_add_subscene_impl(panel_button* Self){
-    scene_explorer_element* E=(scene_explorer_element*)Self->Button_Data;
-    panel* Panel=Self->Base.Parent;
-    panel* P=create_popup_panel("Add Scene",7,10,110,6);
-    scene_expo_make_scene* Add_Scene= (scene_expo_make_scene*)malloc(sizeof(scene_expo_make_scene));
-    panel_text* Input_Export = create_panel_text("Add From:",1,2,99);
-    panel_input_text* Input_Path_Field =create_panel_input_text(11,2,98);
-    Add_Scene->Path=Input_Path_Field;
-    Add_Scene->Selected=E->Selected_Right->Entity;
-    panel_button* Load_Project = create_panel_button(24,4,"Add Scene",18,Add_Scene,scene_add_subscene_as_child_impl);
-    panel_button* Cancle_Loading_Project = create_panel_button(64,4,"Cancle Loading",20,Add_Scene,scene_cancle_popup_panel);
-    panel_registry* Reg = Self->Base.Parent->Registry;
-    add_element_to_panel(P,&Input_Export->Base);
-    add_element_to_panel(P,&Input_Path_Field->Base);
-    add_element_to_panel(P,&Load_Project->Base);
-    add_element_to_panel(P,&Cancle_Loading_Project->Base);
-    add_panel_to_registry(P,Reg);
-    uninspect_inspector_panel(E->Inspector);
-    Panel->Remove=1;
+void scene_add_subscene_as_child(scene_explorer_element* SE,char* Path){
+    entity_registry* Reg= SE->Registry;
+    if(Path==Reg->Root->Path) return;
+    if(SE->Selected){
+        create_entity(SE->Selected->Entity,NULL,NULL,Path);
+        Reg->Version++;
+    }
+    else{
+        create_entity(Reg->Root,NULL,NULL,Path);
+        Reg->Version++;
+    }
 }
 void scene_explorer_show_make_scene_impl(panel_button* Self){
     scene_explorer_element* E=(scene_explorer_element*)Self->Button_Data;
@@ -231,11 +218,11 @@ void add_child_entity_to_scene_explorer(entity* Entity,scene_explorer_element* s
 void update_scene_explorer_element(panel_element* Self){
     scene_explorer_element* se = (scene_explorer_element*)Self;
     panel* Panel = Self->Parent;
+    int offset=1;
     if(Panel==Panel->Registry->Focused&&Panel==Panel->Registry->Hovered){
         short MX = get_mouse_X()-Panel->X;
         short MY = get_mouse_Y()-Panel->Y;
-        int offset=1;
-        if(is_key_just_pressed(RUNEFORGE_MOUSE_BUTTON_LEFT)){
+        if(is_key_just_released(RUNEFORGE_MOUSE_BUTTON_LEFT)){
             entity_node* Node = NULL;
             if(MY-offset>=0&&MY-offset<(short)(se->Count)){
                 Node=se->Entities[MY-offset];
@@ -291,6 +278,26 @@ void update_scene_explorer_element(panel_element* Self){
             
         }
         
+    }
+    if(Panel==Panel->Registry->Hovered&&Panel->Payload.Data){
+        entity_node* Node = NULL;
+        short MX = get_mouse_X()-Panel->X;
+        short MY = get_mouse_Y()-Panel->Y;
+        if(MY-offset>=0&&MY-offset<(short)(se->Count)){
+            Node=se->Entities[MY-offset];
+        }
+        if (Node&&MX>=3&&MX<Node->Text_Sprite.Width+3&&se->Selected!=Node){
+            se->Selected = Node;
+        }
+        switch(Panel->Payload.Type){
+            case ASSET_TYPE_SCENE:
+                scene_add_subscene_as_child(se,Panel->Payload.Data);
+                break;
+            default:
+                break;
+        }
+        Panel->Payload.Type=0;
+        Panel->Payload.Data=0;
     }
     entity_registry* Registry = se->Registry;
     if(se->Version!=Registry->Version){

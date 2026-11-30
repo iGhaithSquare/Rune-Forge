@@ -10,6 +10,10 @@ panel_registry* create_panel_registry(){
     Registry->Panels=NULL;
     Registry->Cap=0;
     Registry->Count=0;
+    Registry->Hovered=NULL;
+    Registry->Focused=NULL;
+    Registry->Payload.Data=NULL;
+    Registry->Payload.Type=0;
     return Registry;
 }
 void destroy_panel_registry(panel_registry* Self){
@@ -26,7 +30,7 @@ void destroy_panel_registry(panel_registry* Self){
 
 panel* create_panel(panel_data Data){
     if(Data.Is_Resizable){
-        GAVEN_ASSERT(Data.Min_Width>=5,"Pannel minimum width should be atleast 5");
+        GAVEN_ASSERT(Data.Min_Width>=1,"Pannel minimum width should be atleast 1");
         GAVEN_ASSERT(Data.Min_Height>=1,"Pannel minimum height should be atleast 1");
     }
 
@@ -45,6 +49,8 @@ panel* create_panel(panel_data Data){
     Panel->X=40;
     Panel->Y=0;
     Panel->Remove=0;
+    Panel->Payload.Data=NULL;
+    Panel->Payload.Type=0;
     GAVEN_ASSERT(Panel->Elements,"Couldnt allocate memory to panel");
     return Panel;
 }
@@ -334,6 +340,11 @@ void update_panels(panel_registry* Registry){
     for(size_t i=0;i<Registry->Count;i++){
         panel *P=Registry->Panels[i];
         update_panel_elements(P);
+    }
+    if(Registry->Payload.Data&&is_key_just_released(RUNEFORGE_MOUSE_BUTTON_LEFT)){
+        if(Registry->Hovered)
+            Registry->Hovered->Payload=Registry->Payload;
+        Registry->Payload.Data=NULL;
     }
 }
 
