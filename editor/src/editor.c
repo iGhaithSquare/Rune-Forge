@@ -12,6 +12,7 @@ editor* create_editor(layer_registry* Registry){
     editor* Editor = (editor*)malloc(sizeof(editor));
     Editor->Entity_Registry=NULL;
     Editor->Layer_Registry=Registry;
+    Editor->Flags=0;
     return Editor;
 }
 void load_editor_cfg(editor* E){
@@ -132,6 +133,7 @@ void open_project(editor* Editor,const char* Path){
     snprintf(cmake_build_cmd,sizeof(cmake_build_cmd),"cmake --build \"%s\" --config Debug",build_dir);
     system(cmake_build_cmd);
     poll_dll(Editor);
+    Editor->Flags|=1;
     add_recent_project_to_recents(Editor);
     init_input();
     set_main_scene(Full_Scene_Path);
@@ -186,8 +188,13 @@ void poll_dll(editor* Editor){
     #endif
     if(!test_dll)
         return;
-    TypeDB_Clear();
-    register_types();
+    if(Editor->Flags&1){
+        if(!get_state())
+            save_scene(NULL);
+        change_update_state(0);
+        unload_scene();
+        TypeDB_Clear();
+    }
     FreeLibrary(test_dll);
     #ifdef _WIN32
     static HMODULE dll=NULL;
@@ -203,12 +210,15 @@ void poll_dll(editor* Editor){
     #ifdef _WIN32
     dll=LoadLibraryA(dll_path);
     game_fn=(void*)GetProcAddress(dll,"game");
+    register_types();
     #else
     dll = dlopen(dll_path,RTLD_NOW);
     game_fn=dlsym(dll,"game");
     #endif
     GAVEN_ASSERT(game_fn,"Failed to open game function inside %s",dll_path);
     game_fn();
+    if(Editor->Flags&1)
+        load_scene(NULL);
 }
 uint8_t file_exists(const char* Path){
     #ifdef _WIN32

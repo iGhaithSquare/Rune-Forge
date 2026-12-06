@@ -567,6 +567,8 @@ typedef  struct property_info{
     void *Default_Value;
 } property_info;
 //todo make property arrays heterogeneous objects
+
+typedef struct type_bucket type_bucket;
 typedef struct type_info{
     const char* Name;
     struct type_info* Parent;
@@ -577,9 +579,11 @@ typedef struct type_info{
     void (*OnEvent)(entity* Self,event* Event);
     void (*Render)(entity* Self); 
     void (*Destroy)(entity* Self);
+    void (*Free_Type)(struct type_info* Type);
     property_info *Properties;
     size_t Property_Count;
     unsigned Flags;
+    type_bucket* Type_Bucket;
 }type_info;
 
 typedef struct type_bucket{

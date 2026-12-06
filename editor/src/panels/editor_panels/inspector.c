@@ -14,23 +14,23 @@ typedef struct inspector_ui{
 
 typedef struct inspector_element{
     panel_element Base;
-    uint8_t Has_Selection;
     void* Selected;
-    uint8_t Inspected_Type;//0 for entitities,1 for asset
     inspector_ui** Inspector_uis;
     inspector_ui* Editing;
     size_t Count;
     size_t Cap;
+    uint8_t Has_Selection;
+    uint8_t Inspected_Type;//0 for entitities,1 for asset
     uint8_t Is_Dirty;
+    size_t Version;
+    entity_registry* Registry;
 }inspector_element;
 void update_inspector_element(panel_element* Self){
     inspector_element* I=(inspector_element*)Self;
     panel* Panel = I->Base.Parent;
-    if(I->Selected){
-        //todo add inspected types and switch through them
-        entity* E=(entity*)I->Selected;
-        if(!TypeDB_Get(E->Type_Name))
-            return;
+    if(I->Has_Selection&&I->Inspected_Type==0&&I->Version!=I->Registry->Version){
+        uninspect_inspector_panel(Panel);
+        I->Version=I->Registry->Version;
     }
     if(Panel==Panel->Registry->Focused){
         if(is_key_just_pressed(RUNEFORGE_MOUSE_BUTTON_LEFT)){
@@ -178,7 +178,7 @@ void destroy_inspector_element(panel_element* Self){
     free(I);
     return;
 }
-inspector_element* create_inspector_element(void){
+inspector_element* create_inspector_element(entity_registry* Registry){
     inspector_element* Element =(inspector_element*)malloc(sizeof(inspector_element));
     GAVEN_ASSERT(Element,"Couldnt allocat enough memory to Inspector");
     Element->Cap=0;
@@ -188,6 +188,9 @@ inspector_element* create_inspector_element(void){
     Element->Has_Selection=0;
     Element->Editing=NULL;
     Element->Is_Dirty=0;
+    Element->Inspected_Type=-1;
+    Element->Registry=Registry;
+    Element->Version=Registry->Version;
     init_panel_element_base(&Element->Base,0,0,update_inspector_element,render_inspector_element,destroy_inspector_element);
     return Element;
 }
@@ -219,6 +222,7 @@ void uninspect_inspector_panel(panel* Inspector_Panel){
         }
         I->Count=0;
     }
+    I->Editing=NULL;
     I->Has_Selection=0;
     I->Selected=NULL;
 }
@@ -235,6 +239,7 @@ void inspect_asset(size_t Asset_ID,panel* Inspector_Panel,asset_type Type){
         I->Count=0;
     }
     I->Has_Selection=1;
+    I->Inspected_Type=1;
     char type_buffer[128];
     snprintf(type_buffer,128,"Asset ID: %zu",Asset_ID);
     add_inspector_ui(I,type_buffer,"",NULL,PROPERTY_TYPE_INT);
@@ -254,6 +259,7 @@ void inspect_entity(entity* Entity,panel* Inspector_Panel){
     }
     I->Selected=Entity;
     I->Has_Selection=1;
+    I->Inspected_Type=0;
     char buffer[128];
     snprintf(buffer,sizeof(buffer),"ID: %zu",Entity->ID);
     add_inspector_ui(I,buffer,"",NULL,-1);
@@ -297,8 +303,9 @@ void inspect_entity(entity* Entity,panel* Inspector_Panel){
             break;
         Info=Info->Parent;
     }
+    I->Version=I->Registry->Version;
 }
-panel* create_inspector(void){
+panel* create_inspector(entity_registry* Registry){
     panel_data Inspect={
         .Name="Inspector",
         .Background_Char='-',
@@ -311,7 +318,7 @@ panel* create_inspector(void){
         .Z_Index=0
     };
     panel *Inspector = create_panel(Inspect);
-    inspector_element *E=create_inspector_element();
+    inspector_element *E=create_inspector_element(Registry);
     add_element_to_panel(Inspector,&E->Base);
     return Inspector;
 }

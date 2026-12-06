@@ -125,8 +125,9 @@ application* runeforge_main(void){
     return app;
 }
 entity_registry* load_scene(const char* path){
-    Entity_Registry->Path=strdup(path);
-    deserialize_entity_registry(path,Entity_Registry);
+    if(path) Entity_Registry->Path=strdup(path);
+    Entity_Registry->Root=create_entity(NULL,"Entity","Root",NULL);
+    deserialize_entity_registry(Entity_Registry->Path,Entity_Registry);
     Scene_Path=Entity_Registry->Path;
     return Entity_Registry;
 }

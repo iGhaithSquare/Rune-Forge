@@ -25,7 +25,7 @@ void destroy_entity_registry(entity_registry* Self){
 }
 void unload_entity_registry(entity_registry* Self){
     free_child(NULL,Self->Root);
-    Self->Root=create_entity(NULL,"Entity","Root",NULL);
+    Self->Root=NULL;
     Self->Version++;
 }
 void poll_entities(entity_registry* Self){

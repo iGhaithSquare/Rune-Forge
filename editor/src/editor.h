@@ -20,6 +20,7 @@ struct editor{
     char project_name[32];
     layer_registry* Layer_Registry;
     entity_registry* Entity_Registry;
+    uint8_t Flags;
 };
 
 void load_editor_cfg(editor* E);

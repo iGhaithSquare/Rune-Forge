@@ -52,6 +52,7 @@ type_info* create_type_entity2d(){
         .Update= NULL,
         .Render=NULL,
         .OnEvent=NULL,
+        .Free_Type=free_type_entity,
         .Properties=Entity2D_Props,
         .Property_Count=3,
         .Flags=0

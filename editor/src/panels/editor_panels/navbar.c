@@ -8,6 +8,11 @@
 #include "../popup_panel.h"
 #include "inspector.h"
 #include <stdio.h>
+typedef struct navbar_element{
+    panel_element Base;
+    uint8_t State;
+    panel_button* Start_Button;
+} navbar_element;
 typedef struct navbar_export_buttons_data{
     panel* Panel;
     panel_input_text* Input_Path_Field;
@@ -135,10 +140,30 @@ void navbar_show_export_impl(panel_button* Self){
 void navbar_add_inspector(panel* Self,panel* Inspector){
     if(!Self||Self->Count<=0) return;
     if(!Inspector) return;
-    panel_button* Button = (panel_button*)Self->Elements[0];
+    panel_button* Button = (panel_button*)Self->Elements[1];
     navbar_data *Data = (navbar_data*)Button->Button_Data;
     Data->Inspector=Inspector;
 }
+
+void update_navbar_element(panel_element* Self){
+    navbar_element* I=(navbar_element*)Self;
+    uint8_t S=get_state();
+    if(I->State!=S){
+        I->State=S;
+        I->Start_Button->Text=S?"Pause":"Start";
+        I->Start_Button->Is_Dirty=1;
+    }
+}
+
+navbar_element* create_navbar_element(panel_button* Start){
+    navbar_element* Element =(navbar_element*)malloc(sizeof(navbar_element));
+    GAVEN_ASSERT(Element,"Couldnt allocat enough memory to Navbar");
+    Element->Start_Button=Start;
+    Element->State=0;
+    init_panel_element_base(&Element->Base,0,0,update_navbar_element,NULL,NULL);
+    return Element;
+}
+
 panel* create_navbar(editor* Editor){
     panel_data Top={
         .Name="Navbar",
@@ -159,6 +184,8 @@ panel* create_navbar(editor* Editor){
     panel_button *Save=create_panel_button(103,0,"Save Scene",14,Navbar_Data,navbar_button_save_scene_imple);
     panel_button *Start=create_panel_button(55,0,"Start",9,Navbar_Data,navbar_button_start_scene_imple);
     panel_button *Export=create_panel_button(93,0,"Export",10,Navbar_Data,navbar_show_export_impl);
+    navbar_element *E=create_navbar_element(Start);
+    add_element_to_panel(Navbar,&E->Base);
     add_element_to_panel(Navbar,&Save->Base);
     add_element_to_panel(Navbar,&Start->Base);
     add_element_to_panel(Navbar,&Export->Base);

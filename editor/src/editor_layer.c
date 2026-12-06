@@ -60,7 +60,7 @@ layer* create_editor_layer(editor* Edit){
     add_panel_neighbor(Pan,Viewport,0);
     panel* File_Explorer = create_file_explorer(Edit);
     add_panel_neighbor(Pan,File_Explorer,0);
-    panel* Inspector = create_inspector();
+    panel* Inspector = create_inspector(Edit->Entity_Registry);
     navbar_add_inspector(Navbar,Inspector);
     file_explorer_point_to_inspector(File_Explorer,Inspector);
     scene_explorer_point_to_inspector(Pan,Inspector);

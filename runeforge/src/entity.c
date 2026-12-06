@@ -12,7 +12,7 @@ type_info* TypeDB_Get(const char* name){
     if(!g_types) return NULL;   
     for (size_t i=0;i<g_types->Count;i++){
         type_info *n=g_types->Type_Buckets[i]->Type;
-        if(strcmp(n->Name,name)==0)
+        if(n&&strcmp(n->Name,name)==0)
             return n; 
     }
     return NULL;
@@ -22,8 +22,8 @@ void TypeDB_Clear(void){
     for(size_t i=0;i<g_types->Count;i++){
         type_bucket *B=g_types->Type_Buckets[i];
         type_info *T=B->Type;
-        if(!T) continue;
-        free(T);
+        if(T&&T->Free_Type)
+            T->Free_Type(T);
         B->Type=NULL;
     }
 }
@@ -65,7 +65,8 @@ void Destroy_TypeDB(void){
     if(!g_types) return;
     for(size_t i =0;i<g_types->Count;i++){
         type_bucket* B=g_types->Type_Buckets[i];
-        free(B->Type);
+        if(B->Type&&B->Type->Free_Type)
+            B->Type->Free_Type(B->Type);
         free(B->Entities);
         free((void*)B->Name);
         free(B);
@@ -356,10 +357,12 @@ entity* deserialize_entity(cJSON* root, entity* Parent){
             switch(p->Type){
                 case PROPERTY_TYPE_INT: *(int*)field=item->valueint; break;
                 case PROPERTY_TYPE_FLOAT: *(float*)field=(float)item->valuedouble; break;
-                case PROPERTY_TYPE_STRING:  char** str=(char**)field;
-                    *str=malloc(256);
+                case PROPERTY_TYPE_STRING:  
+                    char** str=(char**)field;
+                    char* value=cJSON_IsString(item)?item->valuestring:"";
+                    *str=strdup(value);
                     GAVEN_ASSERT(*str,"Couldnt allocate memory to property type %s",p->Name);
-                    strncpy(*str,item->valuestring,256); break;
+                    break;
                 case PROPERTY_TYPE_DOUBLE: *(double*)field=item->valuedouble; break;
                 case PROPERTY_TYPE_SIZET:   *(size_t*)field=(size_t)item->valuedouble; break;
                 default: GAVEN_ASSERT(0,"Unsupported property type for deserialization");

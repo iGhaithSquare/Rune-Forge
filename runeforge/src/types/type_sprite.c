@@ -22,6 +22,7 @@ type_info* create_type_sprite(){
         .Update= NULL,
         .Render=type_sprite_render,
         .OnEvent=NULL,
+        .Free_Type=free_type_entity,
         .Properties=Sprite_Props,
         .Property_Count=1,
         .Flags=0

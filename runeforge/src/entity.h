@@ -42,6 +42,7 @@ typedef struct type_info{
     void (*OnEvent)(entity* Self,event* Event);
     void (*Render)(entity* Self); 
     void (*Destroy)(entity* Self);
+    void (*Free_Type)(struct type_info* Type);
     property_info *Properties;
     size_t Property_Count;
     unsigned Flags;
