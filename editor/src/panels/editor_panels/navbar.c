@@ -50,6 +50,15 @@ void navbar_cancle_popup_panel(panel_button* Self){
     P->Remove=1;
 }
 void navbar_export_impl(panel_button* Self){
+    char Path[512];
+    char asset_dir[512];
+    char prj_asset_dir[512];
+    char export_dir[512];
+    char temp[512];
+    char prj_cfg_file[512];
+    char runtime_file[512];
+    char prj_runtime_file[512];
+    char editor_dir[512];
     navbar_export_buttons_data *Data=(navbar_export_buttons_data*)Self->Button_Data;
     panel* P=Self->Base.Parent;
     
@@ -58,60 +67,52 @@ void navbar_export_impl(panel_button* Self){
         P->Remove=1;
         return;
     }
-    size_t Path_Len = strlen(Path_Old);
-    char Path[256];
-    memcpy(Path,Path_Old,Path_Len+1);
-    char last_path_char =Path[Path_Len-1];
-    if(last_path_char!='\\'&&last_path_char!='/'&&Path_Len+2<sizeof(Path)){
-        memcpy(Path+Path_Len,PATH_SEP,strlen(PATH_SEP));
-        Path[strlen(PATH_SEP)+Path_Len]='\0';
-    }
+    snprintf(Path,sizeof(Path),"%s",Path_Old);
+    normalize_path(Path);
     editor* Editor=Data->Editor;
     const char *prj_name = Editor->project_name;
     const char *prj_path = Editor->project_root_path;
-    char export_dir[512];
-    snprintf(export_dir,sizeof(export_dir),"%s%s%s%s",Path,PATH_SEP,"bin_",prj_name);
+    snprintf(temp,sizeof(temp),"bin_%s",prj_name);
+    join_path(export_dir,sizeof(export_dir),Path,temp);
     create_new_folder(export_dir);
-
-    char editor_dir[512];
     get_editor_path(editor_dir,sizeof(editor_dir));
     
-    char runtime_file[512];
-    char prj_runtime_file[512];
+    join_path(temp,sizeof(temp),editor_dir,"runtime");
     #ifdef _WIN32
-    snprintf(runtime_file,sizeof(runtime_file),"%s%s%s%s%s",editor_dir,PATH_SEP,"runtime",PATH_SEP,"runtime.exe");
-    snprintf(prj_runtime_file,sizeof(prj_runtime_file),"%s%s%s%s",export_dir,PATH_SEP,prj_name,".exe");
+    join_path(runtime_file,sizeof(runtime_file),temp,"runtime.exe");
+    snprintf(temp,sizeof(temp),"%s.exe",prj_name);
+    join_path(prj_runtime_file,sizeof(prj_runtime_file),export_dir,temp);
     #else
-    snprintf(runtime_file,sizeof(runtime_file),"%s%s%s%s%s",editor_dir,PATH_SEP,"runtime",PATH_SEP,"runtime");
-    snprintf(prj_runtime_file,sizeof(prj_runtime_file),"%s%s%s",export_dir,PATH_SEP,prj_name);
+    join_path(runtime_file,sizeof(runtime_file),temp,"runtime");
+    join_path(prj_runtime_file,sizeof(prj_runtime_file),export_dir,prj_name);
     #endif
     copy_file(runtime_file,prj_runtime_file);
 
-    char asset_dir[512];
-    snprintf(asset_dir,sizeof(asset_dir),"%s%s%s",prj_path,PATH_SEP,"assets");
-    char prj_asset_dir[512];
-    snprintf(prj_asset_dir,sizeof(prj_asset_dir),"%s%s%s",export_dir,PATH_SEP,"assets");
+    join_path(asset_dir,sizeof(asset_dir),prj_path,"assets");
+    join_path(prj_asset_dir,sizeof(prj_asset_dir),export_dir,"assets");
     copy_dir_to_dir(asset_dir,prj_asset_dir);
 
     const char *project_file=Editor->project_file_path;
-    char prj_cfg_file[512];
-    snprintf(prj_cfg_file,sizeof(prj_cfg_file),"%s%s%s",export_dir,PATH_SEP,"prj.cfg");
+    join_path(prj_cfg_file,sizeof(prj_cfg_file),export_dir,"prj.cfg");
     copy_file(project_file,prj_cfg_file);
 
     char prjdll_file[512];
     char runeforgedll_file[512];
     char runewalldll_file[512];
     char gavendll_file[512];
+    
+    join_path(asset_dir,sizeof(asset_dir),prj_path,"bin");
+    join_path(temp,sizeof(temp),asset_dir,"Rlib");
     #ifdef _WIN32
-    snprintf(prjdll_file,sizeof(prjdll_file),"%s%s%s%s%s%s%s",prj_path,PATH_SEP,"bin",PATH_SEP,"Rlib",prj_name,".dll");
-    snprintf(runeforgedll_file,sizeof(runeforgedll_file),"%s%s%s",editor_dir,PATH_SEP,"libruneforge.dll");
-    snprintf(runewalldll_file,sizeof(runewalldll_file),"%s%s%s",editor_dir,PATH_SEP,"librunewall.dll");
-    snprintf(gavendll_file,sizeof(gavendll_file),"%s%s%s",editor_dir,PATH_SEP,"libgaven.dll");
+    snprintf(prjdll_file,sizeof(prjdll_file),"%s%s.dll",temp,prj_name);
+    join_path(runeforgedll_file,sizeof(runeforgedll_file),editor_dir,"libruneforge.dll");
+    join_path(runewalldll_file,sizeof(runewalldll_file),editor_dir,"librunewall.dll");
+    join_path(gavendll_file,sizeof(gavendll_file),editor_dir,"libgaven.dll");
     #else
-    snprintf(prjdll_file,sizeof(prjdll_file),"%s%s%s%s%s%s%s",prj_path,PATH_SEP,"bin",PATH_SEP,"Rlib",prj_name,".so");
-    snprintf(runeforgedll_file,sizeof(runeforgedll_file),"%s%s%s",editor_dir,PATH_SEP,"libruneforge.so");
-    snprintf(runewalldll_file,sizeof(runewalldll_file),"%s%s%s",editor_dir,PATH_SEP,"librunewall.so");
-    snprintf(gavendll_file,sizeof(gavendll_file),"%s%s%s",editor_dir,PATH_SEP,"libgaven.so");
+    snprintf(prjdll_file,sizeof(prjdll_file),"%s%s.so",temp,prj_name);
+    join_path(runeforgedll_file,sizeof(runeforgedll_file),editor_dir,"libruneforge.so");
+    join_path(runewalldll_file,sizeof(runewalldll_file),editor_dir,"librunewall.so");
+    join_path(gavendll_file,sizeof(gavendll_file),editor_dir,"libgaven.so");
     #endif
     copy_file_to_dir(prjdll_file,export_dir);
     copy_file_to_dir(runeforgedll_file,export_dir);
@@ -181,6 +182,7 @@ panel* create_navbar(editor* Editor){
     GAVEN_ASSERT(Navbar_Data,"Couldnt create navbar");
     Navbar_Data->Cap=0;
     Navbar_Data->Editor=Editor;
+    Navbar_Data->Inspector=NULL;
     panel_button *Save=create_panel_button(103,0,"Save Scene",14,Navbar_Data,navbar_button_save_scene_imple);
     panel_button *Start=create_panel_button(55,0,"Start",9,Navbar_Data,navbar_button_start_scene_imple);
     panel_button *Export=create_panel_button(93,0,"Export",10,Navbar_Data,navbar_show_export_impl);

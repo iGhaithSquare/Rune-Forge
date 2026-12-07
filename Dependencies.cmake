@@ -1,4 +1,5 @@
 include(FetchContent)
+#todo: update to latest runewall and add a translation layer for runewall, gaven, and cjson.
 FetchContent_Declare(
     runewall
     GIT_REPOSITORY https://github.com/iGhaithSquare/Rune-Wall

@@ -30,6 +30,11 @@ typedef struct scene_add_entity_button{
     entity* Selected;
     entity_registry* Reg;
 }scene_add_entity_button;
+typedef struct scene_add_scene_button{
+    entity* Selected;
+    entity_registry* Reg;
+    const char *Path;
+}scene_add_scene_button;
 typedef struct scene_explorer_element{
     panel_element Base;
     entity_node* Selected;
@@ -39,7 +44,9 @@ typedef struct scene_explorer_element{
     size_t Count;
     size_t Cap;
     scene_add_entity_button* Add_Entity_Button;
+    scene_add_scene_button* Add_Scene_Button;
     size_t Add_Entity_Cap;
+    size_t Add_Scene_Cap;
     uint8_t Is_Dirty;
     size_t Version;
     entity_registry* Registry;
@@ -65,6 +72,14 @@ void scene_add_child_impl(panel_button* Self){
     panel* P=Self->Base.Parent;
     P->Remove=1;
 }
+
+void scene_add_scene_child_impl(panel_button* Self){
+    scene_add_scene_button *Data=(scene_add_scene_button*)Self->Button_Data;
+    create_entity(Data->Selected,NULL,NULL,strdup(Data->Path));
+    Data->Reg->Version++;
+    panel* P=Self->Base.Parent;
+    P->Remove=1;
+}
 void scene_cancle_popup_panel(panel_button* Self){
     scene_add_entity_button *Data=(scene_add_entity_button*)Self->Button_Data;
     panel* P=Self->Base.Parent;
@@ -80,7 +95,8 @@ void scene_explorer_add_child_impl(panel_button* Self){
         return;
     }
     if(Count>=E->Add_Entity_Cap){
-        E->Add_Entity_Cap=E->Add_Entity_Cap?E->Add_Entity_Cap*2:16;
+        do  E->Add_Entity_Cap=E->Add_Entity_Cap?E->Add_Entity_Cap*2:16;
+        while(Count>=E->Add_Entity_Cap);
         scene_add_entity_button* temp = (scene_add_entity_button*)realloc(E->Add_Entity_Button,E->Add_Entity_Cap*sizeof(scene_add_entity_button));
         GAVEN_ASSERT(temp,"Couldnt allocate enough memory to button data");
         E->Add_Entity_Button=temp;
@@ -95,6 +111,40 @@ void scene_explorer_add_child_impl(panel_button* Self){
         Button_Data->Reg=E->Registry;
         panel_button* B=create_panel_button(1,i+1,type_buckets[i]->Name,48,Button_Data,scene_add_child_impl);
         add_element_to_panel(P,&B->Base);
+    }
+    panel_button* Button = create_panel_button(20,28,"Cancle",10,P,scene_cancle_popup_panel);
+    add_element_to_panel(P,&Button->Base);
+    add_panel_to_registry(P,Reg);
+    Panel->Remove=1;
+}
+void scene_explorer_add_subscene_impl(panel_button* Self){
+    scene_explorer_element* E=(scene_explorer_element*)Self->Button_Data;
+    panel* Panel=Self->Base.Parent;
+    int Count=0,i,j=1;
+    asset* Scenes= get_asset_registry(ASSET_TYPE_SCENE,&Count);
+    if(Count>=E->Add_Scene_Cap){
+        do  E->Add_Scene_Cap=E->Add_Scene_Cap?E->Add_Scene_Cap*2:16;
+        while(Count>=E->Add_Scene_Cap);
+        scene_add_scene_button* temp = (scene_add_scene_button*)realloc(E->Add_Scene_Button,E->Add_Scene_Cap*sizeof(scene_add_scene_button));
+        GAVEN_ASSERT(temp,"Couldnt allocate enough memory to button data");
+        E->Add_Scene_Button=temp;
+    }
+    panel* P=create_popup_panel("Add SubScene",30,2,50,30);
+    panel_registry* Reg = Self->Base.Parent->Registry;
+    char CPath[512];
+    size_t Len=strlen(get_asset_dir());
+    char* Relative=E->Registry->Path+Len;
+    while(*Relative=='/') Relative++;
+    join_path(CPath,sizeof(CPath),"assets",Relative);
+    for(i=0;i<Count;i++){
+        if(strcmp(CPath,Scenes[i].Path)==0) continue;
+        scene_add_scene_button* Button_Data = &E->Add_Scene_Button[i];
+        Button_Data->Selected=E->Selected_Right?E->Selected_Right->Entity:E->Registry->Root;
+        Button_Data->Reg=E->Registry;
+        Button_Data->Path=Scenes[i].Path;
+        panel_button* B=create_panel_button(1,j,Scenes[i].Path,48,Button_Data,scene_add_scene_child_impl);
+        add_element_to_panel(P,&B->Base);
+        j++;
     }
     panel_button* Button = create_panel_button(20,28,"Cancle",10,P,scene_cancle_popup_panel);
     add_element_to_panel(P,&Button->Base);
@@ -251,7 +301,7 @@ void update_scene_explorer_element(panel_element* Self){
                 B1=create_panel_button(1,Count++,"Rename",11,se,scene_explorer_show_rename_entity_impl);
                 if(!se->Selected_Right->Entity->Path){
                     B2=create_panel_button(1,Count++,"Add_Child",14,se,scene_explorer_add_child_impl);
-                    //B3=create_panel_button(1,Count++,"Add_Subscene",17,se,scene_explorer_add_subscene_impl);
+                    B3=create_panel_button(1,Count++,"Add_Subscene",17,se,scene_explorer_add_subscene_impl);
                     B4=create_panel_button(1,Count++,"Make_Scene",15,se,scene_explorer_show_make_scene_impl);
                 }
                 else{
@@ -263,16 +313,18 @@ void update_scene_explorer_element(panel_element* Self){
                 add_element_to_panel(P,&B5->Base);
                 if(!se->Selected_Right->Entity->Path){
                     add_element_to_panel(P,&B2->Base);
-                    //add_element_to_panel(P,&B3->Base);
+                    add_element_to_panel(P,&B3->Base);
                     add_element_to_panel(P,&B4->Base);
                 }
                 add_panel_to_registry(P,Panel->Registry);
             }
             else{
                 se->Selected_Right=NULL;
-                panel* P=create_context_panel("Entity Context",17,1);
+                panel* P=create_context_panel("Entity Context",17,2);
                 panel_button* B1=create_panel_button(1,0,"Add_Entity",15,se,scene_explorer_add_child_impl);
+                panel_button* B3=create_panel_button(1,1,"Add_Subscene",17,se,scene_explorer_add_subscene_impl);
                 add_element_to_panel(P,&B1->Base);
+                add_element_to_panel(P,&B3->Base);
                 add_panel_to_registry(P,Panel->Registry);
             }
             
@@ -353,6 +405,8 @@ scene_explorer_element* create_scene_explorer_element(void){
     scene_explorer_element* Element =(scene_explorer_element*)malloc(sizeof(scene_explorer_element));
     GAVEN_ASSERT(Element,"Couldnt allocat enough memory to scene explorer");
     Element->Cap=0;
+    Element->Add_Scene_Button=NULL;
+    Element->Add_Scene_Cap=0;
     Element->Add_Entity_Cap=0;
     Element->Add_Entity_Button=NULL;
     Element->Count=0;

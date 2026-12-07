@@ -43,7 +43,7 @@ typedef struct file_explorer_element{
     #ifdef _WIN32
     HANDLE Watch_Handle;
     OVERLAPPED Overlapped;
-    char Watch_Buffer[1];
+    char Watch_Buffer[4096];
     #else
     int Watch_FD;
     #endif
@@ -75,7 +75,13 @@ void destroy_file_explorer_element(panel_element* Self){
     destroy_sprite(&fe->Back_Sprite);
     destroy_file_node(fe->Root);
     free(fe->Button1_Data);
-    return;
+    #ifdef _WIN32
+    if(fe->Watch_Handle!=INVALID_HANDLE_VALUE)
+        CloseHandle(fe->Watch_Handle);
+    #else
+    if(fe->Watch_FD>=0)
+        close(fe->Watch_FD);
+    #endif
 }
 void add_child_file_node(file_node* Parent,file_node* Child){
     if(Parent->Count>=Parent->Cap){
@@ -87,18 +93,10 @@ void add_child_file_node(file_node* Parent,file_node* Child){
     Parent->Children[Parent->Count++]=Child;
     Child->Parent=Parent;
 }
-char* get_normalize_path(const char* File_Path){
-    char* Normalized =strdup(File_Path);
-    for(int i=0;Normalized[i];i++)
-        if(Normalized[i]=='\\')
-            Normalized[i]='/';
-    return Normalized;
-}
 file_node* create_filenode(const char* Name,const char* File_Path,short length,uint8_t Is_directory){
     file_node* node = calloc(1,sizeof(file_node));
     GAVEN_ASSERT(node,"Couldnt allocate memory to file node");
     node->Data=Is_directory;
-    node->File_Path=get_normalize_path(File_Path);
     size_t Name_Len =strlen(Name);
     if(Name_Len+2>(size_t)length)
         Name_Len=length-2;
@@ -107,33 +105,29 @@ file_node* create_filenode(const char* Name,const char* File_Path,short length,u
     GAVEN_ASSERT(buffer,"Couldnt allocate memory to string");    
     memcpy(buffer+1,Name,Name_Len);
     buffer[0]='|';
-    if(Is_directory){
+    if(Is_directory)
         buffer[Name_Len+1]='/';
-    }
+    buffer[length]='\0';
     node->Text_Sprite=create_text(buffer,length);
     free(buffer);
     node->Children=NULL;
     node->Cap=0;
     node->Count=0;
     node->Parent=NULL;
+    node->File_Path=strdup(File_Path);
     return node;
 }
 file_node* build_filenode_tree(const char* Path,file_node* Parent,short Length){
-    const char* Name;
-    const char* a =strrchr(Path,'\\');
-    const char* b =strrchr(Path,'/');
-    Name=a>b?a+1:b+1;
+    const char* Name=strrchr(Path,'/');
     file_node *Root=Parent;
     if(!Root) Root=create_filenode(Name,Path,Length,1);
     size_t Len;
     size_t Search_Len= Len=strlen(Path);
     #ifdef _WIN32
-    char Search_Path[PATH_MAX];
+    char Search_Path[512];
     memcpy(Search_Path,Path,Len);
-    if(Search_Len&&Path[Search_Len-1]!='\\'&&Path[Search_Len]!='/')
-        Search_Path[Search_Len++]='\\';
-    Search_Path[Search_Len]='*';
-    Search_Path[Search_Len+1]='\0';
+    join_path(Search_Path,sizeof(Search_Path),Path,"*");
+    normalize_path(Search_Path);
     WIN32_FIND_DATA fd;
     HANDLE h = FindFirstFileA(Search_Path,&fd);
     if(h==INVALID_HANDLE_VALUE) return Root;
@@ -144,8 +138,8 @@ file_node* build_filenode_tree(const char* Path,file_node* Parent,short Length){
         char* Full_Path=(char*)malloc(Entry_Len+Len+2);
         GAVEN_ASSERT(Full_Path,"Couldnt allocate memory to building file node tree");
         memcpy(Full_Path,Path,Len);
-        if(Len&&Path[Len-1]!='\\'&&Path[Len-1]!='/'){
-            Full_Path[Len]='\\';
+        if(Len&&Path[Len-1]!='/'){
+            Full_Path[Len]='/';
             memcpy(Full_Path+Len+1,entry,Entry_Len+1);
         }
         else
@@ -178,7 +172,7 @@ file_node* build_filenode_tree(const char* Path,file_node* Parent,short Length){
             memcpy(Full_Path+Len,entry,Entry_Len+1);
         struct stat st;
         uint8_t is_dir=lstat(Full_Path,&st)?0:S_ISDIR(st.st_mode);
-        file_node* Child = create_filenode(entry,Length,is_dir);
+        file_node* Child = create_filenode(entry,Full_Path,Length,is_dir);
         add_child_file_node(Root,Child);
         if(is_dir){
             build_filenode_tree(Full_Path,Child,Length);
@@ -192,12 +186,18 @@ file_node* build_filenode_tree(const char* Path,file_node* Parent,short Length){
 
 void update_button_selected(panel_button *Button){
     file_explorer_button_data* Data = (file_explorer_button_data*)Button->Button_Data;
+    size_t Len;
+    char Path[512];
+    Len=strlen(asset_dir);
+    char* Relative=Data->Selected->File_Path+Len;
+    while(*Relative=='/') Relative++;
+    join_path(Path,sizeof(Path),"assets",Relative);
     switch(Data->Type){
         case ASSET_TYPE_SCENE:
             Button->Text="Load Scene";
             break;
         case ASSET_TYPE_SPRITE:
-            Data->Data=get_asset_id_from_path(Data->Selected->File_Path,ASSET_TYPE_SPRITE);
+            Data->Data=get_asset_id_from_path(Path,ASSET_TYPE_SPRITE);
             if(Data->Data==-1)
                 Button->Text="Load Sprite";
             else
@@ -208,19 +208,27 @@ void update_button_selected(panel_button *Button){
     }
     Button->Is_Dirty=1;
 }
-void file_button_load_scene_impl(panel_button* Self){
+void file_button_load_scene_impl(panel_button* Self, char *Path){
+    char temp[512];
+    char *P=Path+strlen("assets/");
     file_explorer_button_data* Data= (file_explorer_button_data*)Self->Button_Data;
     uninspect_inspector_panel(Data->Inspector);
     unload_scene();
+    if(get_asset_id_from_path(Path,ASSET_TYPE_SCENE)==-1){
+        load_game_asset(Path,ASSET_TYPE_SCENE,Data->Selected->File_Path);
+        snprintf(temp,sizeof(temp),"\nasset=%d,%s",ASSET_TYPE_SCENE,P);
+        append_file(Data->Editor->project_file_path,temp);
+    }
     load_scene(Data->Selected->File_Path);
+    update_button_selected(Self);
 }
-void file_button_load_sprite_impl(panel_button* Self){
+void file_button_load_sprite_impl(panel_button* Self,char *Path){
     file_explorer_button_data* Data= (file_explorer_button_data*)Self->Button_Data;
-    const char* Path=Data->Selected->File_Path;
-    Data->Data=load_game_asset(Path,ASSET_TYPE_SPRITE);
+    char *P=Path+strlen("assets/");
+    Data->Data=load_game_asset(Path,ASSET_TYPE_SPRITE,Data->Selected->File_Path);
     char content[128];
     update_button_selected(Self);
-    snprintf(content,sizeof(content),"\nasset=%d,%s",ASSET_TYPE_SPRITE,Path);
+    snprintf(content,sizeof(content),"\nasset=%d,%s",ASSET_TYPE_SPRITE,P);
     append_file(Data->Editor->project_file_path,content);
 }
 void file_button_inspect_sprite_impl(panel_button* Self){
@@ -228,19 +236,26 @@ void file_button_inspect_sprite_impl(panel_button* Self){
     inspect_asset(Data->Data,Data->Inspector,Data->Type);
 }
 void file_button_press_impl(panel_button* Self){
+    size_t Len;
+    char Path[512];
     if(get_state()&1) return;
     file_explorer_button_data* Data= (file_explorer_button_data*)Self->Button_Data;
+    Len=strlen(asset_dir);
+    char* Relative=Data->Selected->File_Path+Len;
+    while(*Relative=='/') Relative++;
+    join_path(Path,sizeof(Path),"assets",Relative);
     switch (Data->Type){
     case ASSET_TYPE_SCENE:
-        file_button_load_scene_impl(Self);
+        file_button_load_scene_impl(Self,Path);
         break;
     case ASSET_TYPE_SPRITE:
         if(Data->Data==-1){
-            file_button_load_sprite_impl(Self);
+            file_button_load_sprite_impl(Self,Path);
         }
         else{
             file_button_inspect_sprite_impl(Self);
         }
+        break;
     default:
         break;
     }
@@ -371,7 +386,7 @@ panel* create_file_explorer(editor* Editor){
         .Z_Index=0
     };
     panel *File_Explorer = create_panel(File_expo);
-    snprintf(asset_dir,sizeof(asset_dir),"%s%s%s%s",Editor->project_root_path,PATH_SEP,"assets",PATH_SEP);
+    join_path(asset_dir,sizeof(asset_dir),Editor->project_root_path,"assets/");
     file_explorer_element *E=create_file_explorer_element(Editor,asset_dir,74);
 
     panel_button *Button= create_panel_button(60,0,"FILE EXPLORER",20,E->Button1_Data,file_button_press_impl);

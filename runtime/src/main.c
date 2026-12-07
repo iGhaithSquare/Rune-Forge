@@ -2,10 +2,10 @@
 #include <stdio.h>
 #ifdef _WIN32
 #include <windows.h>
-#define PATH_SEP "\\"
 #else
-#define PATH_SEP "/"
+#include <dlfcn.h>
 #endif
+//todo update to latest asset manager
 void runtime_read_config(const char* Path){
     FILE* f=fopen(Path,"r");
     if(!f) return;
@@ -34,7 +34,7 @@ void runtime_read_config(const char* Path){
             for(int i=0;Asset_Path[i];i++)
                 if(Asset_Path[i]=='\\')
                     Asset_Path[i]='/';
-            load_game_asset(Asset_Path,(asset_type)current_asset_type);
+            load_game_asset(Asset_Path,(asset_type)current_asset_type,NULL);
         }
     }
     fclose(f);
@@ -44,10 +44,14 @@ void runtime_read_config(const char* Path){
     if(project_root[Root_Len-1]=='/'||project_root[Root_Len-1]=='\\')
         snprintf(Full_Scene_Path,sizeof(Full_Scene_Path),"%s%s",project_root,main_scene_path);
     else
-        snprintf(Full_Scene_Path,sizeof(Full_Scene_Path),"%s%s%s",project_root,PATH_SEP,main_scene_path);
+        snprintf(Full_Scene_Path,sizeof(Full_Scene_Path),"%s/%s",project_root,main_scene_path);
     char dll_path[512];
+    #ifdef _WIN32
     snprintf(dll_path,sizeof(dll_path),"%s%s%s","Rlib",name,".dll");
-     void (*game_fn)(void) =NULL;
+    #else
+    snprintf(dll_path,sizeof(dll_path),"./%s%s%s","Rlib",name,".so");
+    #endif
+    void (*game_fn)(void) =NULL;
     #ifdef _WIN32
     HMODULE dll= LoadLibraryA(dll_path);
     GAVEN_ASSERT(dll,"couldnt load %s",dll_path);

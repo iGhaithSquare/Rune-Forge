@@ -20,7 +20,7 @@ void load_editor_cfg(editor* E){
     char editor_path[512];
     get_editor_path(editor_path,sizeof(editor_path));
     char editor_cfg_path[512];
-    snprintf(editor_cfg_path,sizeof(editor_cfg_path),"%s%s%s",editor_path,PATH_SEP,"editor.cfg");
+    join_path(editor_cfg_path,sizeof(editor_cfg_path),editor_path,"editor.cfg");
     if(!file_exists(editor_cfg_path))return;
     FILE *f=fopen(editor_cfg_path,"r");
     GAVEN_ASSERT(f,"Couldnt open exsisting editor file");
@@ -29,6 +29,7 @@ void load_editor_cfg(editor* E){
     while(fgets(line,sizeof(line),f)){
         if(strncmp(line,"project=",8)==0){
             sscanf(line+8,"%511[^\r\n]",E->CFG.Recent_Projects[E->CFG.Project_Count]);
+            normalize_path(E->CFG.Recent_Projects[E->CFG.Project_Count]);
             if(file_exists(E->CFG.Recent_Projects[E->CFG.Project_Count])){
                 FILE *g=fopen(E->CFG.Recent_Projects[E->CFG.Project_Count],"r");
                 while(fgets(line,sizeof(line),g))
@@ -49,7 +50,7 @@ void save_editor_cfg(editor* E){
     char editor_path[512];
     get_editor_path(editor_path,sizeof(editor_path));
     char editor_cfg_path[512];
-    snprintf(editor_cfg_path,sizeof(editor_cfg_path),"%s%s%s",editor_path,PATH_SEP,"editor.cfg");
+    join_path(editor_cfg_path,sizeof(editor_cfg_path),editor_path,"editor.cfg");
     FILE *f=fopen(editor_cfg_path,"w");
     GAVEN_ASSERT(f,"Couldnt write to editor file %s",editor_cfg_path);
     for(int i=0;i<E->CFG.Project_Count;i++){
@@ -81,52 +82,48 @@ void add_recent_project_to_recents(editor* Editor){
 }
 void open_project(editor* Editor,const char* Path){
     snprintf(Editor->project_file_path,sizeof(Editor->project_file_path),"%s",Path);
+    normalize_path(Editor->project_file_path);
     FILE* f =fopen(Path,"r");
     if(!f) return;
     char line[512];
-    char project_root[512] ={0};
     char name[32] ={0};
     char main_scene_path[512] ={0};
     int current_asset_type=0;
     char current_asset_path[512];
+    char temp[512],temp2[512];
+    snprintf(Editor->project_root_path,sizeof(Editor->project_root_path),"%s",Editor->project_file_path);
+    char *Last_Slash=strrchr(Editor->project_root_path,'/');
+    if(Last_Slash!=NULL) *Last_Slash='\0';
     while(fgets(line,sizeof(line),f)){
         if(strncmp(line,"name=",5)==0){
             strcpy(name,line+5);
             name[strcspn(name,"\r\n")]=0;
         }
-        else if(strncmp(line,"root=",5)==0){
-            strcpy(project_root,line+5);
-            project_root[strcspn(project_root,"\r\n")]=0;
-        }
         else if(strncmp(line,"main_scene=",11)==0){
-            strcpy(main_scene_path,line+11);
-            main_scene_path[strcspn(main_scene_path,"\r\n")]=0;
+            strcpy(temp,line+11);
+            temp[strcspn(temp,"\r\n")]=0;
         }
         else if(strncmp(line,"asset=",6)==0){
             sscanf(line+6,"%d,%511[^\r\n]",&current_asset_type,current_asset_path);
-            char* Asset_Path =strdup(current_asset_path);
-            for(int i=0;Asset_Path[i];i++)
-                if(Asset_Path[i]=='\\')
-                    Asset_Path[i]='/';
-            load_game_asset(Asset_Path,(asset_type)current_asset_type);
+            normalize_path(current_asset_path);
+            join_path(temp2,sizeof(temp2),"assets/",current_asset_path);
+            join_path(current_asset_path,sizeof(current_asset_path),Editor->project_root_path,temp2);
+            load_game_asset(temp2,(asset_type)current_asset_type,current_asset_path);
         }
     }
     fclose(f);
-    snprintf(Editor->project_name,sizeof(Editor->project_name),"%s",name);
-    if (project_root[0]=='\0'||main_scene_path[0]=='\0')
+    if (temp[0]=='\0')
         return;
-    size_t Root_Len = strlen(project_root);
+    normalize_path(temp);
+    join_path(main_scene_path,sizeof(main_scene_path),"assets/",temp);
+    snprintf(Editor->project_name,sizeof(Editor->project_name),"%s",name);
     char Full_Scene_Path[512];
-    if(project_root[Root_Len-1]=='/'||project_root[Root_Len-1]=='\\')
-        snprintf(Full_Scene_Path,sizeof(Full_Scene_Path),"%s%s",project_root,main_scene_path);
-    else
-        snprintf(Full_Scene_Path,sizeof(Full_Scene_Path),"%s%s%s",project_root,PATH_SEP,main_scene_path);
-    snprintf(Editor->project_root_path,sizeof(Editor->project_root_path),"%s",project_root);
+    join_path(Full_Scene_Path,sizeof(Full_Scene_Path),Editor->project_root_path,main_scene_path);
     char build_dir[512];
-    snprintf(build_dir,sizeof(build_dir),"%s%s%s",project_root,PATH_SEP,"build");
+    join_path(build_dir,sizeof(build_dir),Editor->project_root_path,"build");
     if(!check_if_folder_exists(build_dir)){
         char cmake_config_cmd[1024];
-        snprintf(cmake_config_cmd,sizeof(cmake_config_cmd),"cmake -S \"%s\" -B \"%s\" -G \"MinGW Makefiles\" -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++",project_root,build_dir);
+        snprintf(cmake_config_cmd,sizeof(cmake_config_cmd),"cmake -S \"%s\" -B \"%s\" -G \"MinGW Makefiles\" -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++",Editor->project_root_path,build_dir);
         system(cmake_config_cmd);
     }
     char cmake_build_cmd[1024];
@@ -138,6 +135,7 @@ void open_project(editor* Editor,const char* Path){
     init_input();
     set_main_scene(Full_Scene_Path);
     Editor->Entity_Registry =load_scene(Full_Scene_Path);
+    load_game_asset(main_scene_path,ASSET_TYPE_SCENE,NULL);
     add_layer(Editor->Layer_Registry,create_editor_layer(Editor));
 }
 
@@ -163,17 +161,22 @@ uint8_t get_current_path(char* Buffer,size_t Size){
     if(len==0||len==Size)
         return 0;
     #else
-    size_t len=readlink("/proc/self/exe",Buffer,size-1);
+    ssize_t len=readlink("/proc/self/exe",Buffer,Size-1);
     if(len==-1) return 0;
     Buffer[len]='\0';
     #endif
     return 1;
 }
 void poll_dll(editor* Editor){
-    char dll_old_path[512];
-    snprintf(dll_old_path,sizeof(dll_old_path),"%s%s%s%s%s%s%s",Editor->project_root_path,PATH_SEP,"bin",PATH_SEP,"lib",Editor->project_name,".dll");
-    char dll_path[512];
-    snprintf(dll_path,sizeof(dll_path),"%s%s%s%s%s%s%s",Editor->project_root_path,PATH_SEP,"bin",PATH_SEP,"Rlib",Editor->project_name,".dll");
+    char dll_old_path[512],dll_path[512],temp_path[512];
+    join_path(temp_path,sizeof(temp_path),Editor->project_root_path,"bin");
+    #ifdef _WIN32
+    snprintf(dll_old_path,sizeof(dll_old_path),"%s/lib%s.dll",temp_path,Editor->project_name);
+    snprintf(dll_path,sizeof(dll_path),"%s/Rlib%s.dll",temp_path,Editor->project_name);
+    #else
+    snprintf(dll_old_path,sizeof(dll_old_path),"%s/lib%s.so",temp_path,Editor->project_name);
+    snprintf(dll_path,sizeof(dll_path),"%s/Rlib%s.so",temp_path,Editor->project_name);
+    #endif
     void (*game_fn)(void) =NULL;
     if(!file_exists(dll_old_path))
         return;
@@ -195,12 +198,13 @@ void poll_dll(editor* Editor){
         unload_scene();
         TypeDB_Clear();
     }
-    FreeLibrary(test_dll);
     #ifdef _WIN32
+    FreeLibrary(test_dll);
     static HMODULE dll=NULL;
     if(dll)
         FreeLibrary(dll);
     #else
+    dlclose(test_dll);
     static void* dll=NULL;
     if(dll)
         dlclose(dll);
@@ -247,7 +251,8 @@ void get_editor_path(char* Buffer,size_t Size){
     }
     Buffer[Len]='\0';
     #endif
-    char* last =strrchr(Buffer,PATH_SEP[0]);
+    normalize_path(Buffer);
+    char* last =strrchr(Buffer,'/');
     if(last) *last='\0';
 }
 
@@ -270,11 +275,10 @@ void create_new_folder(const char* path){
     GAVEN_ASSERT(check_if_folder_exists(path),"COULD NOT CREATE LOG FOLDER");
 }
 void copy_file_to_dir(const char* Source,const char* Dir){
-    const char* last =strrchr(Source,PATH_SEP[0]);
-    if(last) last++;
-    else last =Source;
     char Destination[512];
-    snprintf(Destination,sizeof(Destination),"%s%s%s",Dir,PATH_SEP,last);
+    const char *temp=strrchr(Source,'/');
+    const char *Name=temp?temp+1:Source;
+    join_path(Destination,sizeof(Destination),Dir,Name);
     copy_file(Source,Destination);
 }
 
@@ -294,10 +298,12 @@ void copy_file(const char* Source,const char* Destination){
     fclose(dst);
 }
 void copy_dir_to_dir(const char* Source,const char* Destination){
+    char Src_Path[1024];
+    char Dst_Path[1024];
+    char pattern[1024];
     if(!check_if_folder_exists(Destination)) create_new_folder(Destination);
     #ifdef _WIN32
-    char pattern[1024];
-    snprintf(pattern,sizeof(pattern),"%s%s%s",Source,PATH_SEP,"*");
+    join_path(pattern,sizeof(pattern),Source,"*");
     WIN32_FIND_DATAA data;
     HANDLE hFind = FindFirstFileA(pattern,&data);
     if(hFind==INVALID_HANDLE_VALUE)
@@ -305,10 +311,8 @@ void copy_dir_to_dir(const char* Source,const char* Destination){
     do{
         if(strcmp(data.cFileName,".")==0||strcmp(data.cFileName,"..")==0)
             continue;
-        char Src_Path[1024];
-        snprintf(Src_Path,sizeof(Src_Path),"%s%s%s",Source,PATH_SEP,data.cFileName);
-        char Dst_Path[1024];
-        snprintf(Dst_Path,sizeof(Dst_Path),"%s%s%s",Destination,PATH_SEP,data.cFileName);
+        join_path(Src_Path,sizeof(Src_Path),Source,data.cFileName);
+        join_path(Dst_Path,sizeof(Dst_Path),Destination,data.cFileName);
         if(data.dwFileAttributes&FILE_ATTRIBUTE_DIRECTORY){
             copy_dir_to_dir(Src_Path,Dst_Path);
         }
@@ -325,10 +329,8 @@ void copy_dir_to_dir(const char* Source,const char* Destination){
     while((e=readdir(dir))!=NULL){
         if(strcmp(e->d_name,".")==0||strcmp(e->d_name,"..")==0)
             continue;
-        char Src_Path[1024];
-        snprintf(Src_Path,sizeof(Src_Path),"%s%s%s",Source,PATH_SEP,e->d_name);
-        char Dst_Path[1024];
-        snprintf(Dst_Path,sizeof(Dst_Path),"%s%s%s",Destination,PATH_SEP,e->d_name);
+        join_path(Src_Path,sizeof(Src_Path),Source,e->d_name);
+        join_path(Dst_Path,sizeof(Dst_Path),Destination,e->d_name);
         struct stat st;
         if(stat(Src_Path,&st)==0&&S_ISDIR(st.st_mode)){
             copy_dir_to_dir(Src_Path,Dst_Path);
@@ -340,4 +342,30 @@ void copy_dir_to_dir(const char* Source,const char* Destination){
     };
     closedir(dir);
     #endif
+}
+void normalize_path(char *Path){
+    #ifdef _WIN32
+    int i=0;
+    if(Path==NULL) return;
+    while(Path[i]!='\0'){
+        if(Path[i]=='\\')
+            Path[i]='/';
+        i++;
+    }
+    #endif
+}
+void join_path(char* Output, size_t Size,const char* A, const char* B){
+    int len;
+    int count=0;
+    if(!Output||Size<=0) return;
+    len=strlen(A);
+    while(B[count]=='/')
+        count++;
+    if(len>0){
+        if(A[len-1]=='/')
+            snprintf(Output,Size,"%s%s",A,B+count);
+        else
+            snprintf(Output,Size,"%s/%s",A,B+count);
+    }
+    else snprintf(Output,Size,"%s",B+count);
 }

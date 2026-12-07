@@ -66,52 +66,49 @@ void create_project_impl(panel_button* Self){
     background_panel_buttons_data* Data = Self->Button_Data;
     panel* P = Data->Panel;
     const char* Name = Data->Input_Name_Field->Real_Text;
-    const char* Path_Old = Data->Input_Path_Field->Real_Text;
+    char* Path_Old = Data->Input_Path_Field->Real_Text;
+    char Path[512];
+    char project_dir[512];
+    char src_dir[512];
+    char asset_dir[512];
+    char scene_file[512];
     if(!Name||!Path_Old||!strlen(Name)||!strlen(Path_Old)){
         P->Remove=1;
         return;
     }
-    size_t Path_Len = strlen(Path_Old);
-    char Path[256];
-    memcpy(Path,Path_Old,Path_Len+1);
-    char last_path_char =Path[Path_Len-1];
-    if(last_path_char!='\\'&&last_path_char!='/'&&Path_Len+2<sizeof(Path)){
-        memcpy(Path+Path_Len,PATH_SEP,strlen(PATH_SEP));
-        Path[strlen(PATH_SEP)+Path_Len]='\0';
-    }
-
-    char project_dir[512];
-    snprintf(project_dir,sizeof(project_dir),"%s%s%s",Path,PATH_SEP,Name);
-    char src_dir[512];
-    snprintf(src_dir,sizeof(src_dir),"%s%s%s",project_dir,PATH_SEP,"src");
-    char asset_dir[512];
-    snprintf(asset_dir,sizeof(asset_dir),"%s%s%s",project_dir,PATH_SEP,"assets");
+    normalize_path(Path_Old);
+    size_t Path_Len=strlen(Path_Old);
+    char last_path_char =Path_Old[Path_Len-1];
+    if(last_path_char!='/')
+        snprintf(Path,sizeof(Path),"%s/",Path_Old);
+    else
+        snprintf(Path,sizeof(Path),"%s",Path_Old);
+    join_path(project_dir,sizeof(project_dir),Path,Name);
+    join_path(src_dir,sizeof(src_dir),project_dir,"src");
+    join_path(asset_dir,sizeof(asset_dir),project_dir,"assets");
     create_new_folder(project_dir);
     create_new_folder(src_dir);
     create_new_folder(asset_dir);
-
-
-    char scene_file[512];
-    snprintf(scene_file,sizeof(scene_file),"%s%s%s",asset_dir,PATH_SEP,"main.jsonscn");
+    
+    join_path(scene_file,sizeof(scene_file),asset_dir,"main.jsonscn");
     entity_registry* Scene=create_entity_registry();
     serialize_entity_registry(scene_file,Scene);
     destroy_entity_registry(Scene);
-
     
     char project_file[512];
-    snprintf(project_file,sizeof(project_file),"%s%s%s",project_dir,PATH_SEP,"project.asciiprj");
+    join_path(project_file,sizeof(project_file),project_dir,"project.asciiprj");
     char project_content[1024];
-    snprintf(project_content,sizeof(project_content),"name=%s\nroot=%s\nmain_scene=assets%smain.jsonscn",Name,project_dir,PATH_SEP);
+    snprintf(project_content,sizeof(project_content),"name=%s\nmain_scene=main.jsonscn",Name);
     write_file(project_file,project_content);
 
     char game_file[512];
-    snprintf(game_file,sizeof(game_file),"%s%s%s",src_dir,PATH_SEP,"game.c");
+    join_path(game_file,sizeof(game_file),src_dir,"game.c");
     const char* Starter = "#include \"game.h\"\nGAME_API void game(void){\n//Register Types Here\n}\n";
     write_file(game_file,Starter);
 
     
     char game_header_file[512];
-    snprintf(game_header_file,sizeof(game_header_file),"%s%s%s",src_dir,PATH_SEP,"game.h");
+    join_path(game_header_file,sizeof(game_header_file),src_dir,"game.h");
     const char* game_header_content = "#ifndef GAME_H \n#define GAME_H \n#include <runeforge.h>\n"
     "#ifdef _WIN32\n"
     "    #ifdef GAME_BUILD_DLL\n"
@@ -126,24 +123,15 @@ void create_project_impl(panel_button* Self){
 
     char editor_dir[512];
     GAVEN_ASSERT(get_current_path(editor_dir,sizeof(editor_dir)),"Couldnt get editor path");
-    char* last =strrchr(Path,PATH_SEP[0]);
-    if(last) *last='\0';
     char* Last_Slash=NULL;
-    #ifdef _WIN32
-    Last_Slash=strrchr(editor_dir,'\\');
-    #else
+    normalize_path(editor_dir);
     Last_Slash=strrchr(editor_dir,'/');
-    #endif
     if(Last_Slash){
         *(Last_Slash+1)='\0';
     }
-    for(char* P=editor_dir;*P!='\0';P++){
-        if(*P=='\\')
-            *P='/';
-    }
 
     char cmake_file[512];
-    snprintf(cmake_file,sizeof(cmake_file),"%s%s%s",project_dir,PATH_SEP,"CMakeLists.txt");
+    join_path(cmake_file,sizeof(cmake_file),project_dir,"CMakeLists.txt");
     char cmake_content[1028];
     snprintf(cmake_content,sizeof(cmake_content),
     "cmake_minimum_required(VERSION 3.10)\n\n"

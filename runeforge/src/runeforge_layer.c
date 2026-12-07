@@ -93,8 +93,8 @@ void draw_game_overlay_sprite(sprite Sprite,short X,short Y,short Z){
     draw_overlay_sprite(Renderer,Sprite,X,Y,Z);
 }
 
-size_t load_game_asset(const char* Path,asset_type Type){
-    return add_asset_from_file(Asset_Manager,Type,Path);
+size_t load_game_asset(const char* Path,asset_type Type,const char *Full_Path){
+    return add_asset_from_file(Asset_Manager,Type,Path,Full_Path);
 }
 sprite get_game_sprite(size_t id){
     return get_sprite(Asset_Manager,id);
@@ -154,6 +154,9 @@ void remove_asset(size_t ID,asset_type Type){
 }
 size_t get_asset_id_from_path(const char* Path,asset_type Type){
     return find_asset_from_asset_manager_with_path(Asset_Manager,Type,Path);
+}
+asset *get_asset_registry(asset_type Type, int *Count){
+    return get_asset_registry_from_asset_manager(Asset_Manager,Type,Count);
 }
 short get_relative_mouse_x(void){
     return get_mouse_X()-offsetX;

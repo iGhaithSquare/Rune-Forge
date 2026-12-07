@@ -1,9 +1,6 @@
 #ifndef EDITOR_H
 #define EDITOR_H
 #ifdef _WIN32
-#define PATH_SEP "\\"
-#else
-#define PATH_SEP "/"
 #endif
 #include "runeforge.h"
 typedef struct editor editor;
@@ -38,4 +35,7 @@ void create_new_folder(const char* path);
 void copy_file_to_dir(const char* Source,const char* Dir);
 void copy_file(const char* Source,const char* Destination);
 void copy_dir_to_dir(const char* Source,const char* Destination);
+
+void normalize_path(char *Path);
+void join_path(char* Output,size_t Size,const char* A, const char* B);
 #endif
