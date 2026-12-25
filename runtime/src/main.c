@@ -1,50 +1,83 @@
 #include "runeforge.h"
 #include <stdio.h>
+#include <string.h>
 #ifdef _WIN32
 #include <windows.h>
 #else
 #include <dlfcn.h>
 #endif
-//todo update to latest asset manager
+
+void normalize_path(char *Path){
+    #ifdef _WIN32
+    int i=0;
+    if(Path==NULL) return;
+    while(Path[i]!='\0'){
+        if(Path[i]=='\\')
+            Path[i]='/';
+        i++;
+    }
+    #endif
+}
+void join_path(char* Output, size_t Size,const char* A, const char* B){
+    int len;
+    int count=0;
+    if(!Output||Size<=0) return;
+    len=strlen(A);
+    while(B[count]=='/')
+        count++;
+    if(len>0){
+        if(A[len-1]=='/')
+            snprintf(Output,Size,"%s%s",A,B+count);
+        else
+            snprintf(Output,Size,"%s/%s",A,B+count);
+    }
+    else snprintf(Output,Size,"%s",B+count);
+}
 void runtime_read_config(const char* Path){
-    FILE* f=fopen(Path,"r");
+    char Project_File_Path[256];
+    char Project_Root_Path[256];
+    snprintf(Project_File_Path,sizeof(Project_File_Path),"%s",Path);
+    normalize_path(Project_File_Path);
+    FILE* f =fopen(Path,"r");
     if(!f) return;
     char line[512];
-    char project_root[512] ={0};
     char name[32] ={0};
     char main_scene_path[512] ={0};
     int current_asset_type=0;
     char current_asset_path[512];
+    char temp[512] ={0};
+    char temp2[512];
+    snprintf(Project_Root_Path,sizeof(Project_Root_Path),"%s",Project_File_Path);
+    char *Last_Slash=strrchr(Project_Root_Path,'/');
+    if(Last_Slash!=NULL) *Last_Slash='\0';
     while(fgets(line,sizeof(line),f)){
         if(strncmp(line,"name=",5)==0){
             strcpy(name,line+5);
             name[strcspn(name,"\r\n")]=0;
         }
-        else if(strncmp(line,"root=",5)==0){
-            strcpy(project_root,line+5);
-            project_root[strcspn(project_root,"\r\n")]=0;
-        }
         else if(strncmp(line,"main_scene=",11)==0){
-            strcpy(main_scene_path,line+11);
-            main_scene_path[strcspn(main_scene_path,"\r\n")]=0;
+            strcpy(temp,line+11);
+            temp[strcspn(temp,"\r\n")]=0;
         }
         else if(strncmp(line,"asset=",6)==0){
             sscanf(line+6,"%d,%511[^\r\n]",&current_asset_type,current_asset_path);
-            char* Asset_Path =strdup(current_asset_path);
-            for(int i=0;Asset_Path[i];i++)
-                if(Asset_Path[i]=='\\')
-                    Asset_Path[i]='/';
-            load_game_asset(Asset_Path,(asset_type)current_asset_type,NULL);
+            normalize_path(current_asset_path);
+            join_path(temp2,sizeof(temp2),"assets/",current_asset_path);
+            join_path(current_asset_path,sizeof(current_asset_path),Project_Root_Path,temp2);
+            load_game_asset(temp2,(asset_type)current_asset_type,current_asset_path);
         }
     }
     fclose(f);
-    GAVEN_ASSERT(project_root[0]!='\0'&&main_scene_path[0]!='\0',"COULDNT READ PROJEC NAME OR PATH");
+    if (temp[0]=='\0')
+        return;
+    normalize_path(temp);
+    join_path(main_scene_path,sizeof(main_scene_path),"assets/",temp);
     char Full_Scene_Path[512];
-    size_t Root_Len = strlen(project_root);
-    if(project_root[Root_Len-1]=='/'||project_root[Root_Len-1]=='\\')
-        snprintf(Full_Scene_Path,sizeof(Full_Scene_Path),"%s%s",project_root,main_scene_path);
-    else
-        snprintf(Full_Scene_Path,sizeof(Full_Scene_Path),"%s/%s",project_root,main_scene_path);
+    join_path(Full_Scene_Path,sizeof(Full_Scene_Path),Project_Root_Path,main_scene_path);
+    char build_dir[512];
+    join_path(build_dir,sizeof(build_dir),Project_Root_Path,"build");
+
+
     char dll_path[512];
     #ifdef _WIN32
     snprintf(dll_path,sizeof(dll_path),"%s%s%s","Rlib",name,".dll");
@@ -66,7 +99,7 @@ void runtime_read_config(const char* Path){
     init_input();
     set_main_scene(Full_Scene_Path);
     load_scene(Full_Scene_Path);
-    change_update_state(1);//start the game
+    change_update_state(1);
 }
 
 int main(int argc, char** argv){
