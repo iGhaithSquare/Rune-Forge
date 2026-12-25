@@ -120,7 +120,7 @@ void deserialize_into_entity(const char* path,entity* Entity){
     cJSON_Delete(root);
 }
 //todo guard against infinite recursion
-entity* create_entity(entity* Parent,const char* Type_Name,const char* Entity_Name,char* Path){
+entity* begin_create_entity(entity* Parent,const char* Type_Name,const char* Entity_Name,char* Path){
     if(!Type_Name){
         FILE *f = fopen(Path,"r");
         GAVEN_ASSERT(f,"Failed to open file %s",Path);
@@ -151,7 +151,7 @@ entity* create_entity(entity* Parent,const char* Type_Name,const char* Entity_Na
         cJSON* obj=cJSON_GetObjectItem(root,"Root");
         Type_Name=cJSON_GetObjectItem(obj,"Type")->valuestring;
         if(!Entity_Name) Entity_Name=cJSON_GetObjectItem(obj,"Name")->valuestring;
-        entity* e=create_entity(Parent,Type_Name,Entity_Name,Path);
+        entity* e=begin_create_entity(Parent,Type_Name,Entity_Name,Path);
         cJSON_Delete(root);
         return e;
     }
@@ -191,8 +191,6 @@ void add_entity_child(entity* Parent,entity* Child){
         GAVEN_ASSERT(temp,"Failed to allocate memory to entities registry");
         Parent->Children=temp;
     }
-    if(Child->Type->Create)
-        Child->Type->Create(Child);
     Child->ID=Parent->Count;
     Child->Parent=Parent;
     Parent->Children[Parent->Count++]=Child;
@@ -340,13 +338,17 @@ entity* get_child(entity* Self,size_t id){
     if(id>=Self->Count) return NULL;
     return Self->Children[id];
 }
+void end_create_entity(entity* E){
+    if(E->Type->Create)
+        E->Type->Create(E);
+}
 entity* deserialize_entity(cJSON* root, entity* Parent){
     cJSON* type_item =cJSON_GetObjectItem(root,"Type");
     cJSON* name_item =cJSON_GetObjectItem(root,"Name");
     cJSON* path_item =cJSON_GetObjectItem(root,"Path");
     if(!type_item||!name_item||!path_item) return NULL;
     char* Path =path_item->valuestring[0]?strdup(path_item->valuestring):NULL;
-    entity* E=create_entity(Parent,type_item->valuestring,name_item->valuestring,Path);
+    entity* E=begin_create_entity(Parent,type_item->valuestring,name_item->valuestring,Path);
     type_info *t =E->Type;
     while(t){
         for(size_t i=0;i<t->Property_Count;i++){
@@ -378,5 +380,6 @@ entity* deserialize_entity(cJSON* root, entity* Parent){
             deserialize_entity(Child,E);
         }
     }
+    end_create_entity(E);
     return E;
 }

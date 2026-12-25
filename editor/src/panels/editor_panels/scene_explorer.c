@@ -66,7 +66,8 @@ void scene_explorer_delete_button_impl(panel_button* Self){
 }
 void scene_add_child_impl(panel_button* Self){
     scene_add_entity_button *Data=(scene_add_entity_button*)Self->Button_Data;
-    entity *e =create_entity(Data->Selected,Data->Type->Name,NULL,NULL);
+    entity *e =begin_create_entity(Data->Selected,Data->Type->Name,NULL,NULL);
+    end_create_entity(e);
     if(Data->Inspector) inspect_entity(e,Data->Inspector);
     Data->Reg->Version++;
     panel* P=Self->Base.Parent;
@@ -75,7 +76,8 @@ void scene_add_child_impl(panel_button* Self){
 
 void scene_add_scene_child_impl(panel_button* Self){
     scene_add_scene_button *Data=(scene_add_scene_button*)Self->Button_Data;
-    create_entity(Data->Selected,NULL,NULL,strdup(Data->Path));
+    entity *E=begin_create_entity(Data->Selected,NULL,NULL,strdup(Data->Path));
+    end_create_entity(E);
     Data->Reg->Version++;
     panel* P=Self->Base.Parent;
     P->Remove=1;
@@ -160,8 +162,10 @@ void save_scene_explorer_make_scene(panel_button* Self){
     entity* Ent=Data->Selected;
     free_child(NULL,E->Root);
     E->Root=Ent;
+    char temp[512];
     char scene_file[512];
-    snprintf(scene_file,sizeof(scene_file),"%s%s%s",get_asset_dir(),Data->Path->Real_Text,".jsonscn");
+    snprintf(temp,sizeof(temp),"%s.jsonscn",Data->Path->Real_Text);
+    join_path(scene_file,sizeof(scene_file),"assets/",temp);
     serialize_entity_registry(scene_file,E);
     E->Root=NULL;
     Ent->Path =strdup(scene_file);
@@ -205,13 +209,16 @@ void scene_explorer_show_rename_entity_impl(panel_button* Self){
 
 void scene_add_subscene_as_child(scene_explorer_element* SE,char* Path){
     entity_registry* Reg= SE->Registry;
+    entity *E;
     if(Path==Reg->Root->Path) return;
     if(SE->Selected){
-        create_entity(SE->Selected->Entity,NULL,NULL,Path);
+        E=begin_create_entity(SE->Selected->Entity,NULL,NULL,Path);
+        end_create_entity(E);
         Reg->Version++;
     }
     else{
-        create_entity(Reg->Root,NULL,NULL,Path);
+        E=begin_create_entity(Reg->Root,NULL,NULL,Path);
+        end_create_entity(E);
         Reg->Version++;
     }
 }

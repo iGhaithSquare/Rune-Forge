@@ -125,14 +125,23 @@ application* runeforge_main(void){
     return app;
 }
 entity_registry* load_scene(const char* path){
-    if(path) Entity_Registry->Path=strdup(path);
-    Entity_Registry->Root=create_entity(NULL,"Entity","Root",NULL);
+    char *New_Path;
+    if(path) {
+        New_Path=strdup(path);
+        if(Entity_Registry->Path) free(Entity_Registry->Path);
+        Entity_Registry->Path=New_Path;
+    }
     deserialize_entity_registry(Entity_Registry->Path,Entity_Registry);
     Scene_Path=Entity_Registry->Path;
     return Entity_Registry;
 }
 void save_scene(char* Path){
-    if(Path!=NULL) Entity_Registry->Path=Path;
+    char *New_Path;
+    if(Path) {
+        New_Path=strdup(Path);
+        if(Entity_Registry->Path) free(Entity_Registry->Path);
+        Entity_Registry->Path=New_Path;
+    }
     serialize_entity_registry(Entity_Registry->Path,Entity_Registry);
 }
 
@@ -165,6 +174,8 @@ short get_relative_mouse_y(void){
     return get_mouse_Y()-offsetY;
 }
 entity* create_entity_in_registery(const char* Type_Name,const char* Entity_Name){
+    entity *E=begin_create_entity(Entity_Registry->Root,Type_Name,Entity_Name,NULL);
+    end_create_entity(E);
     Entity_Registry->Version++;
-    return create_entity(Entity_Registry->Root,Type_Name,Entity_Name,NULL);
+    return E;
 }

@@ -6,8 +6,10 @@
 entity_registry* create_entity_registry(void){
     entity_registry *Registry = (entity_registry *)malloc(sizeof(entity_registry));
     GAVEN_ASSERT(Registry,"Failed to allocate memory to entities registry");
-    Registry->Root=create_entity(NULL,"Entity","Root",NULL);
+    Registry->Root=begin_create_entity(NULL,"Entity","Root",NULL);
+    end_create_entity(Registry->Root);
     Registry->Version=0;
+    Registry->Path=NULL;
     return Registry;
 }
 void add_entity_to_registry(entity_registry *Registry,entity *Entity){
@@ -114,6 +116,8 @@ void deserialize_entity_registry(const char* path,entity_registry* Entity_Regist
     cJSON *root=cJSON_Parse(buffer);
     free(buffer);
     cJSON* obj=cJSON_GetObjectItem(root,"Root");
+    if(Entity_Registry->Root) free_child(NULL,Entity_Registry->Root);
     Entity_Registry->Root=deserialize_entity(obj,NULL);
     cJSON_Delete(root);
+    Entity_Registry->Version++;
 }

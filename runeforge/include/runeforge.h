@@ -567,6 +567,7 @@ typedef  struct property_info{
     void *Default_Value;
 } property_info;
 //todo make property arrays heterogeneous objects
+typedef struct type_bucket type_bucket;
 typedef struct type_info{
     const char* Name;
     struct type_info* Parent;
@@ -581,6 +582,7 @@ typedef struct type_info{
     property_info *Properties;
     size_t Property_Count;
     unsigned Flags;
+    type_bucket* Type_Bucket;
 }type_info;
 
 typedef struct type_bucket{
@@ -602,7 +604,8 @@ struct entity{
     size_t Cap;
     entity* Parent;
 };
-RUNEFORGE_API entity* create_entity(entity* Parent,const char* Type_Name,const char* Entity_Name,char *Path);
+RUNEFORGE_API entity* begin_create_entity(entity* Parent,const char* Type_Name,const char* Entity_Name,char *Path);
+RUNEFORGE_API void end_create_entity(entity* E);
 RUNEFORGE_API void add_entity_child(entity* Parent,entity* Child);
 RUNEFORGE_API void free_child(entity *Parent,entity *Entity);
 RUNEFORGE_API uint8_t poll_entity(entity * Self);
@@ -617,7 +620,6 @@ RUNEFORGE_API void TypeDB_Clear(void);
 RUNEFORGE_API type_info* TypeDB_Get(const char* name);
 RUNEFORGE_API entity* deserialize_sub_registry(const char* path);
 RUNEFORGE_API entity* deserialize_entity(cJSON* root, entity* Parent);
-//todo add entity type buckets, we want millions of entities at once without lag.
 #endif
 #ifndef ASSET_TYPES_H
 #define ASSET_TYPES_H
