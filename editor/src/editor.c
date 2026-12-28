@@ -7,6 +7,7 @@
 #include <windows.h>
 #else
 #include <dlfcn.h>
+#include <unistd.h>
 #endif
 editor* create_editor(layer_registry* Registry){
     editor* Editor = (editor*)malloc(sizeof(editor));
@@ -94,6 +95,12 @@ void open_project(editor* Editor,const char* Path){
     snprintf(Editor->project_root_path,sizeof(Editor->project_root_path),"%s",Editor->project_file_path);
     char *Last_Slash=strrchr(Editor->project_root_path,'/');
     if(Last_Slash!=NULL) *Last_Slash='\0';
+    #ifdef _WIN32
+    GAVEN_ASSERT(SetCurrentDirectoryA(Editor->project_root_path),"Could not set current directory to %s",Editor->project_root_path);
+    #else
+    GAVEN_ASSERT(chdir(Editor->project_root_path)==0,"Could not set current directory to %s",Editor->project_root_path);
+
+    #endif
     while(fgets(line,sizeof(line),f)){
         if(strncmp(line,"name=",5)==0){
             strcpy(name,line+5);
@@ -107,8 +114,7 @@ void open_project(editor* Editor,const char* Path){
             sscanf(line+6,"%d,%511[^\r\n]",&current_asset_type,current_asset_path);
             normalize_path(current_asset_path);
             join_path(temp2,sizeof(temp2),"assets/",current_asset_path);
-            join_path(current_asset_path,sizeof(current_asset_path),Editor->project_root_path,temp2);
-            load_game_asset(temp2,(asset_type)current_asset_type,current_asset_path);
+            load_game_asset(temp2,(asset_type)current_asset_type);
         }
     }
     fclose(f);
@@ -117,8 +123,6 @@ void open_project(editor* Editor,const char* Path){
     normalize_path(temp);
     join_path(main_scene_path,sizeof(main_scene_path),"assets/",temp);
     snprintf(Editor->project_name,sizeof(Editor->project_name),"%s",name);
-    char Full_Scene_Path[512];
-    join_path(Full_Scene_Path,sizeof(Full_Scene_Path),Editor->project_root_path,main_scene_path);
     char build_dir[512];
     join_path(build_dir,sizeof(build_dir),Editor->project_root_path,"build");
     if(!check_if_folder_exists(build_dir)){
@@ -133,9 +137,9 @@ void open_project(editor* Editor,const char* Path){
     Editor->Flags|=1;
     add_recent_project_to_recents(Editor);
     init_input();
-    set_main_scene(Full_Scene_Path);
-    Editor->Entity_Registry =load_scene(Full_Scene_Path);
-    load_game_asset(main_scene_path,ASSET_TYPE_SCENE,NULL);
+    set_main_scene(main_scene_path);
+    Editor->Entity_Registry =load_scene(main_scene_path);
+    load_game_asset(main_scene_path,ASSET_TYPE_SCENE);
     add_layer(Editor->Layer_Registry,create_editor_layer(Editor));
 }
 

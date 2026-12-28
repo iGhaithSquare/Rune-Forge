@@ -93,8 +93,8 @@ void draw_game_overlay_sprite(sprite Sprite,short X,short Y,short Z){
     draw_overlay_sprite(Renderer,Sprite,X,Y,Z);
 }
 
-size_t load_game_asset(const char* Path,asset_type Type,const char *Full_Path){
-    return add_asset_from_file(Asset_Manager,Type,Path,Full_Path);
+size_t load_game_asset(const char* Path,asset_type Type){
+    return add_asset_from_file(Asset_Manager,Type,Path);
 }
 sprite get_game_sprite(size_t id){
     return get_sprite(Asset_Manager,id);

@@ -27,7 +27,7 @@ RUNEFORGE_API void change_update_state(uint8_t new_state);
 RUNEFORGE_API uint8_t get_state(void);
 RUNEFORGE_API void remove_asset(size_t ID,asset_type Type);
 RUNEFORGE_API application* runeforge_main(void);
-RUNEFORGE_API size_t load_game_asset(const char* Path,asset_type Type,const char *Full_Path);
+RUNEFORGE_API size_t load_game_asset(const char* Path,asset_type Type);
 RUNEFORGE_API void add_entity(entity* e);
 RUNEFORGE_API size_t get_asset_id_from_path(const char* Path,asset_type Type);
 RUNEFORGE_API asset *get_asset_registry(asset_type Type, int *Count);

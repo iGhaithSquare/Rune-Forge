@@ -63,8 +63,7 @@ void runtime_read_config(const char* Path){
             sscanf(line+6,"%d,%511[^\r\n]",&current_asset_type,current_asset_path);
             normalize_path(current_asset_path);
             join_path(temp2,sizeof(temp2),"assets/",current_asset_path);
-            join_path(current_asset_path,sizeof(current_asset_path),Project_Root_Path,temp2);
-            load_game_asset(temp2,(asset_type)current_asset_type,current_asset_path);
+            load_game_asset(temp2,(asset_type)current_asset_type);
         }
     }
     fclose(f);

@@ -215,7 +215,7 @@ void file_button_load_scene_impl(panel_button* Self, char *Path){
     uninspect_inspector_panel(Data->Inspector);
     unload_scene();
     if(get_asset_id_from_path(Path,ASSET_TYPE_SCENE)==-1){
-        load_game_asset(Path,ASSET_TYPE_SCENE,Data->Selected->File_Path);
+        load_game_asset(Path,ASSET_TYPE_SCENE);
         snprintf(temp,sizeof(temp),"\nasset=%d,%s",ASSET_TYPE_SCENE,P);
         append_file(Data->Editor->project_file_path,temp);
     }
@@ -225,7 +225,7 @@ void file_button_load_scene_impl(panel_button* Self, char *Path){
 void file_button_load_sprite_impl(panel_button* Self,char *Path){
     file_explorer_button_data* Data= (file_explorer_button_data*)Self->Button_Data;
     char *P=Path+strlen("assets/");
-    Data->Data=load_game_asset(Path,ASSET_TYPE_SPRITE,Data->Selected->File_Path);
+    Data->Data=load_game_asset(Path,ASSET_TYPE_SPRITE);
     char content[128];
     update_button_selected(Self);
     snprintf(content,sizeof(content),"\nasset=%d,%s",ASSET_TYPE_SPRITE,P);

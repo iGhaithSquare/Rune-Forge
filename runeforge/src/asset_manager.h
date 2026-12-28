@@ -8,7 +8,7 @@ typedef struct asset asset;
 typedef struct asset_manager asset_manager;
 asset_manager* create_asset_manager(void);
 
-size_t add_asset_from_file(asset_manager *Asset_Manager,asset_type Type,const char* Path,const char *Full_Path);
+size_t add_asset_from_file(asset_manager *Asset_Manager,asset_type Type,const char* Path);
 sprite get_sprite(asset_manager *Asset_Manager,size_t id);
 const char* get_scene_path(asset_manager *Asset_Manager,size_t id);
 void destroy_asset_manager(asset_manager* Self);

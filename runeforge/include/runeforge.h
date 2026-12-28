@@ -677,7 +677,7 @@ RUNEFORGE_API void change_update_state(uint8_t new_state);
 RUNEFORGE_API uint8_t get_state(void);
 RUNEFORGE_API void remove_asset(size_t ID,asset_type Type);
 RUNEFORGE_API application* runeforge_main(void);
-RUNEFORGE_API size_t load_game_asset(const char* Path,asset_type Type,const char *Full_Path);
+RUNEFORGE_API size_t load_game_asset(const char* Path,asset_type Type);
 RUNEFORGE_API void add_entity(entity* e);
 RUNEFORGE_API size_t get_asset_id_from_path(const char* Path,asset_type Type);
 RUNEFORGE_API asset *get_asset_registry(asset_type Type, int *Count);
@@ -852,6 +852,8 @@ RUNEFORGE_API const char* get_text_input(size_t* len);
 RUNEFORGE_API void init_input(void);
 RUNEFORGE_API void input_polling(void);
 #endif
+#ifndef UPDATE_H
+#define UPDATE_H
 create_layer_phase(Update,2);
 #endif
 #ifndef REGISTER_TYPE_H
@@ -884,4 +886,14 @@ typedef struct type_sprite{
     size_t SpriteID;
     uint8_t Dirty;
 }type_sprite;
+#endif
+
+#ifndef RANDOM_H
+#define RANDOM_H
+RUNEFORGE_API uint64_t get_time(void);
+RUNEFORGE_API size_t random_size_t(uint64_t *Seed,size_t Min, size_t Max);
+RUNEFORGE_API int random_int(uint64_t *Seed,int Min, int Max);
+RUNEFORGE_API float random_float(uint64_t *Seed,float Min,float Max);
+RUNEFORGE_API double random_double(uint64_t *Seed,double Min,double Max);
+#endif
 #endif

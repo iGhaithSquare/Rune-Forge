@@ -72,19 +72,19 @@ size_t add_scene(asset_manager *Asset_Manager,char* Path){
     B->Assets[B->Count++]=Asset;
     return B->Count;
 }
-size_t add_sprite_from_file(asset_manager *Asset_Manager,char* Path,const char *Full_Path){
+size_t add_sprite_from_file(asset_manager *Asset_Manager,char* Path){
     short width,y;
     char* data;
     char buffer[1024];
-    FILE *f = fopen(Full_Path,"r");
-    GAVEN_ASSERT(f,"Unable to open file %s",Full_Path);
+    FILE *f = fopen(Path,"r");
+    GAVEN_ASSERT(f,"Unable to open file %s",Path);
     width=y=0;
     while (fgets(buffer,sizeof(buffer),f)){
         short len = strcspn(buffer,"\n");
         if(len>width) width=len;
         y++;
     }
-    GAVEN_ASSERT(width>0&&y>0,"File %s is empty",Full_Path);
+    GAVEN_ASSERT(width>0&&y>0,"File %s is empty",Path);
     rewind(f);
     data=(char*)malloc(width*y);
     GAVEN_ASSERT(data,"Couldnt allocate memory to sprite");
@@ -104,7 +104,7 @@ size_t add_sprite_from_file(asset_manager *Asset_Manager,char* Path,const char *
     fclose(f);
     return add_sprite(Asset_Manager,Sprite,Path);
 }
-size_t add_asset_from_file(asset_manager *Asset_Manager,asset_type Type,const char* Path,const char *Full_Path){
+size_t add_asset_from_file(asset_manager *Asset_Manager,asset_type Type,const char* Path){
     char* PPath;
     GAVEN_ASSERT(Type<ASSET_TYPE_COUNT,"Type Not Supported");
     asset_bucket* B=&Asset_Manager->Buckets[Type];
@@ -116,7 +116,7 @@ size_t add_asset_from_file(asset_manager *Asset_Manager,asset_type Type,const ch
     }
     PPath=strdup(Path);
     switch(Type){
-        case ASSET_TYPE_SPRITE: return add_sprite_from_file(Asset_Manager,PPath,Full_Path);
+        case ASSET_TYPE_SPRITE: return add_sprite_from_file(Asset_Manager,PPath);
         case ASSET_TYPE_SCENE: return add_scene(Asset_Manager,PPath);
         default: GAVEN_ASSERT(0,"UNSUPPORTED ASSET TYPE %d",Type); return 0;
     }
