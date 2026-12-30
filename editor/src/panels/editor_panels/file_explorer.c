@@ -187,17 +187,12 @@ file_node* build_filenode_tree(const char* Path,file_node* Parent,short Length){
 void update_button_selected(panel_button *Button){
     file_explorer_button_data* Data = (file_explorer_button_data*)Button->Button_Data;
     size_t Len;
-    char Path[512];
-    Len=strlen(asset_dir);
-    char* Relative=Data->Selected->File_Path+Len;
-    while(*Relative=='/') Relative++;
-    join_path(Path,sizeof(Path),"assets",Relative);
     switch(Data->Type){
         case ASSET_TYPE_SCENE:
             Button->Text="Load Scene";
             break;
         case ASSET_TYPE_SPRITE:
-            Data->Data=get_asset_id_from_path(Path,ASSET_TYPE_SPRITE);
+            Data->Data=get_asset_id_from_path(Data->Selected->File_Path,ASSET_TYPE_SPRITE);
             if(Data->Data==-1)
                 Button->Text="Load Sprite";
             else
@@ -210,13 +205,12 @@ void update_button_selected(panel_button *Button){
 }
 void file_button_load_scene_impl(panel_button* Self, char *Path){
     char temp[512];
-    char *P=Path+strlen("assets/");
     file_explorer_button_data* Data= (file_explorer_button_data*)Self->Button_Data;
     uninspect_inspector_panel(Data->Inspector);
     unload_scene();
     if(get_asset_id_from_path(Path,ASSET_TYPE_SCENE)==-1){
         load_game_asset(Path,ASSET_TYPE_SCENE);
-        snprintf(temp,sizeof(temp),"\nasset=%d,%s",ASSET_TYPE_SCENE,P);
+        snprintf(temp,sizeof(temp),"\nasset=%d,%s",ASSET_TYPE_SCENE,Path);
         append_file(Data->Editor->project_file_path,temp);
     }
     load_scene(Data->Selected->File_Path);
@@ -224,11 +218,10 @@ void file_button_load_scene_impl(panel_button* Self, char *Path){
 }
 void file_button_load_sprite_impl(panel_button* Self,char *Path){
     file_explorer_button_data* Data= (file_explorer_button_data*)Self->Button_Data;
-    char *P=Path+strlen("assets/");
     Data->Data=load_game_asset(Path,ASSET_TYPE_SPRITE);
     char content[128];
     update_button_selected(Self);
-    snprintf(content,sizeof(content),"\nasset=%d,%s",ASSET_TYPE_SPRITE,P);
+    snprintf(content,sizeof(content),"\nasset=%d,%s",ASSET_TYPE_SPRITE,Path);
     append_file(Data->Editor->project_file_path,content);
 }
 void file_button_inspect_sprite_impl(panel_button* Self){
@@ -237,20 +230,15 @@ void file_button_inspect_sprite_impl(panel_button* Self){
 }
 void file_button_press_impl(panel_button* Self){
     size_t Len;
-    char Path[512];
     if(get_state()&1) return;
     file_explorer_button_data* Data= (file_explorer_button_data*)Self->Button_Data;
-    Len=strlen(asset_dir);
-    char* Relative=Data->Selected->File_Path+Len;
-    while(*Relative=='/') Relative++;
-    join_path(Path,sizeof(Path),"assets",Relative);
     switch (Data->Type){
     case ASSET_TYPE_SCENE:
-        file_button_load_scene_impl(Self,Path);
+        file_button_load_scene_impl(Self,Data->Selected->File_Path);
         break;
     case ASSET_TYPE_SPRITE:
         if(Data->Data==-1){
-            file_button_load_sprite_impl(Self,Path);
+            file_button_load_sprite_impl(Self,Data->Selected->File_Path);
         }
         else{
             file_button_inspect_sprite_impl(Self);
@@ -319,7 +307,7 @@ void update_file_explorer_element(panel_element* Self){
                         Reg->Payload.Data=Data->Selected->File_Path;
                         switch (Data->Type){
                         case ASSET_TYPE_SCENE:
-                            Reg->Payload.Type=ASSET_TYPE_SCENE;
+                            Reg->Payload.Type=PAYLOAD_TYPE_SCENE;
                             break;
                         
                         default:
@@ -386,7 +374,7 @@ panel* create_file_explorer(editor* Editor){
         .Z_Index=0
     };
     panel *File_Explorer = create_panel(File_expo);
-    join_path(asset_dir,sizeof(asset_dir),Editor->project_root_path,"assets/");
+    snprintf(asset_dir,sizeof(asset_dir),"%s","assets/");
     file_explorer_element *E=create_file_explorer_element(Editor,asset_dir,74);
 
     panel_button *Button= create_panel_button(60,0,"FILE EXPLORER",20,E->Button1_Data,file_button_press_impl);

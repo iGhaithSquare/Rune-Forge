@@ -345,6 +345,7 @@ void update_panels(panel_registry* Registry){
         if(Registry->Hovered)
             Registry->Hovered->Payload=Registry->Payload;
         Registry->Payload.Data=NULL;
+        Registry->Payload.Type=0;
     }
 }
 

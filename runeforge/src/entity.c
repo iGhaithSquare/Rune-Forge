@@ -279,7 +279,7 @@ entity* begin_create_entity(entity* Parent,const char* Type_Name,const char* Ent
     e->Type = type;
     e->Type_Name= strdup(Type_Name);
     e->Name = Entity_Name?strdup(Entity_Name):strdup(Type_Name);
-    e->Path=Path;
+    e->Path=Path?strdup(Path):NULL;
     e->Registry=Parent?Parent->Registry:NULL;
     add_entity_child(Parent,e);
     if (Path)
@@ -508,6 +508,7 @@ entity* deserialize_entity(cJSON* root, entity* Parent,entity_registry *Registry
                     GAVEN_ASSERT(*str,"Couldnt allocate memory to property type %s",p->Name);
                     break;
                 case PROPERTY_TYPE_DOUBLE: *(double*)field=item->valuedouble; break;
+                case PROPERTY_TYPE_ENTITY:
                 case PROPERTY_TYPE_SIZET:   *(size_t*)field=item?(size_t)strtoull(item->valuestring,NULL,10):0; break;
                 default: GAVEN_ASSERT(0,"Unsupported property type for deserialization");
             }

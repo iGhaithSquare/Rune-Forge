@@ -28,23 +28,53 @@ typedef struct inspector_element{
 void update_inspector_element(panel_element* Self){
     inspector_element* I=(inspector_element*)Self;
     panel* Panel = I->Base.Parent;
+    int offset=2;
     if(I->Has_Selection&&I->Inspected_Type==0&&I->Version!=I->Registry->Version){
         uninspect_inspector_panel(Panel);
         I->Version=I->Registry->Version;
+    }
+    if(Panel==Panel->Registry->Hovered&&Panel->Payload.Data){
+        inspector_ui* IU = NULL;
+        short MX = get_mouse_X()-Panel->X;
+        short MY = get_mouse_Y()-Panel->Y;
+        if(MY>=offset&&MY<(short)(I->Count)+offset){
+            IU=I->Inspector_uis[MY-offset];
+        }
+        if (IU&&MX>=IU->Value_Text_Offset+2&&MX<IU->Text_Sprite.Width+IU->Value_Text_Offset){
+            switch(Panel->Payload.Type){
+                case PAYLOAD_TYPE_ENTITY:{
+                    if(IU->Type==PROPERTY_TYPE_ENTITY){
+                        entity *Ent=(entity*)Panel->Payload.Data;
+                        *(size_t*)IU->Field=Ent->Global_ID;
+                        snprintf(IU->Value_Text_Offset +IU->Final_Text,256-IU->Value_Text_Offset,"%s",Ent->Name);
+                        snprintf(IU->Value_Text_Offset +IU->Real_Value_Buffer,256-IU->Value_Text_Offset,"%s",Ent->Name);
+                        IU->Is_Dirty=1;
+                    }
+                    break;
+                }
+                default:
+                    break;
+            }
+            Panel->Payload.Type=0;
+            Panel->Payload.Data=0;
+        }
     }
     if(Panel==Panel->Registry->Focused){
         if(is_key_just_pressed(RUNEFORGE_MOUSE_BUTTON_LEFT)){
             short MX = get_mouse_X()-Panel->X;
             short MY = get_mouse_Y()-Panel->Y;
-            int offset=2;
             inspector_ui* IU = NULL;
             if(MY>=offset&&MY<(short)(I->Count)+offset){
                 IU=I->Inspector_uis[MY-offset];
             }
-            if (IU&&MX>=IU->Value_Text_Offset+2&&MX<IU->Text_Sprite.Width+IU->Value_Text_Offset&&I->Editing!=IU){                
-                I->Editing = IU;
-                IU->Final_Text[IU->Value_Text_Offset]='\0';
-                IU->Is_Dirty=1;
+            if (IU&&MX>=IU->Value_Text_Offset+2&&MX<IU->Text_Sprite.Width+IU->Value_Text_Offset&&I->Editing!=IU){   
+                if(IU->Type==PROPERTY_TYPE_ENTITY)
+                    I->Editing=NULL;
+                else{             
+                    I->Editing = IU;
+                    IU->Final_Text[IU->Value_Text_Offset]='\0';
+                    IU->Is_Dirty=1;
+                }
             }
             else if(I->Editing){
                 inspector_ui* Selected=I->Editing;
@@ -290,6 +320,14 @@ void inspect_entity(entity* Entity,panel* Inspector_Panel){
             case PROPERTY_TYPE_SIZET:
                 snprintf(value_buffer,128,"%zu",*(size_t*)field);
                 break;
+            case PROPERTY_TYPE_ENTITY:{
+                entity* E=get_entity(*(size_t*)field,Entity);
+                if(E!=NULL)
+                    snprintf(value_buffer,128,"%s",E->Name);
+                else
+                    snprintf(value_buffer,128,"%s","......");
+                break;
+            }
             default:
                 GAVEN_WARN("Type doesnt exist %d",P->Type);
                 continue;

@@ -5,9 +5,16 @@
 #include <runeforge.h>
 typedef struct panel panel;
 typedef struct panel_element panel_element;
+
+typedef enum payload_type {
+    PAYLOAD_TYPE_SPRITE,
+    PAYLOAD_TYPE_SCENE,
+    PAYLOAD_TYPE_ENTITY
+}payload_type;
+
 typedef struct panel_payload{
     void* Data;
-    asset_type Type;
+    payload_type Type;
 }panel_payload;
 typedef struct panel_data {
     const char* Name;

@@ -39,6 +39,7 @@ typedef struct scene_explorer_element{
     panel_element Base;
     entity_node* Selected;
     entity_node *Selected_Right;
+    entity_node* Pressed;
     entity_node** Entities;
     panel* Inspector;
     size_t Count;
@@ -47,6 +48,7 @@ typedef struct scene_explorer_element{
     scene_add_scene_button* Add_Scene_Button;
     size_t Add_Entity_Cap;
     size_t Add_Scene_Cap;
+    short PMX,PMY;
     uint8_t Is_Dirty;
     size_t Version;
     entity_registry* Registry;
@@ -276,28 +278,26 @@ void add_child_entity_to_scene_explorer(entity* Entity,scene_explorer_element* s
 void update_scene_explorer_element(panel_element* Self){
     scene_explorer_element* se = (scene_explorer_element*)Self;
     panel* Panel = Self->Parent;
+    panel_registry* Reg=Self->Parent->Registry;
+    short MX;
+    short MY;
     int offset=1;
-    if(Panel==Panel->Registry->Focused&&Panel==Panel->Registry->Hovered){
-        short MX = get_mouse_X()-Panel->X;
-        short MY = get_mouse_Y()-Panel->Y;
-        if(is_key_just_released(RUNEFORGE_MOUSE_BUTTON_LEFT)){
+    if(Panel==Reg->Focused&&Panel==Reg->Hovered){
+        MX = get_mouse_X()-Panel->X;
+        MY = get_mouse_Y()-Panel->Y;
+        if(is_key_just_pressed(RUNEFORGE_MOUSE_BUTTON_LEFT)){
+            se->PMX=MX;
+            se->PMY=MY;
             entity_node* Node = NULL;
             if(MY-offset>=0&&MY-offset<(short)(se->Count)){
                 Node=se->Entities[MY-offset];
             }
-            if (Node&&MX>=3&&MX<Node->Text_Sprite.Width+3&&se->Selected!=Node){
-                if(se->Selected==Node){
-                    //todo add editing name support
-                }
-                else{
-                    se->Selected = Node;
-                    if(se->Inspector){
-                        inspect_entity(Node->Entity,se->Inspector);
-                    }
-                }
-            }
-
-        } if (is_key_just_released(RUNEFORGE_MOUSE_BUTTON_RIGHT)){
+            if (Node&&MX>=3&&MX<Node->Text_Sprite.Width+3)
+                se->Pressed=se->Selected = Node;
+            else
+                se->Pressed=se->Selected=NULL;
+        }
+        if (is_key_just_released(RUNEFORGE_MOUSE_BUTTON_RIGHT)){
             entity_node* Node = NULL;
             if(MY-offset>=0&&MY-offset<(short)(se->Count)){
                 Node=se->Entities[MY-offset];
@@ -339,6 +339,18 @@ void update_scene_explorer_element(panel_element* Self){
         }
         
     }
+    if(Panel==Reg->Focused&&se->Pressed&&is_key_just_released(RUNEFORGE_MOUSE_BUTTON_LEFT)){
+        MX = get_mouse_X()-Panel->X;
+        MY = get_mouse_Y()-Panel->Y;
+        if (MX-se->PMX>4||se->PMX-MX>4||MY-se->PMY>2||se->PMY-MY>2){        
+            Reg->Payload.Data=se->Pressed->Entity;
+            Reg->Payload.Type=PAYLOAD_TYPE_ENTITY;
+        }
+        else
+            if(se->Inspector)
+                inspect_entity(se->Selected->Entity,se->Inspector);
+        se->Pressed=NULL;
+    }
     if(Panel==Panel->Registry->Hovered&&Panel->Payload.Data){
         entity_node* Node = NULL;
         short MX = get_mouse_X()-Panel->X;
@@ -350,7 +362,7 @@ void update_scene_explorer_element(panel_element* Self){
             se->Selected = Node;
         }
         switch(Panel->Payload.Type){
-            case ASSET_TYPE_SCENE:
+            case PAYLOAD_TYPE_SCENE:
                 scene_add_subscene_as_child(se,Panel->Payload.Data);
                 break;
             default:
@@ -366,6 +378,7 @@ void update_scene_explorer_element(panel_element* Self){
             free(se->Entities[i]);
             se->Entities[i]=NULL;
         }
+        se->Selected=se->Selected_Right=se->Pressed=NULL;
         se->Count=0;
         entity* Root=Registry->Root;
         add_entity_entity_to_scene_explorer(Root,se,0);
@@ -422,6 +435,7 @@ scene_explorer_element* create_scene_explorer_element(void){
     Element->Entities=NULL;
     Element->Selected=NULL;
     Element->Selected_Right=NULL;
+    Element->Pressed=NULL;
     Element->Inspector=NULL;
     Element->Version=(size_t)-1;//size_t max
     init_panel_element_base(&Element->Base,0,0,update_scene_explorer_element,render_scene_explorer_element,destroy_scene_explorer_element);

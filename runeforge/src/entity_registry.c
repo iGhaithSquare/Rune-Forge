@@ -82,6 +82,7 @@ void serialize_entity(cJSON* root, entity* Entity,uint8_t is_Local){
                 case PROPERTY_TYPE_FLOAT: cJSON_AddNumberToObject(root,p->Name,(double)*(float*)field);break;
                 case PROPERTY_TYPE_STRING:  cJSON_AddStringToObject(root,p->Name,*(char**)field);break;
                 case PROPERTY_TYPE_DOUBLE: cJSON_AddNumberToObject(root,p->Name,*(double *)field);break;
+                case PROPERTY_TYPE_ENTITY:
                 case PROPERTY_TYPE_SIZET: snprintf(Buffer,sizeof(Buffer),"%zu",*(size_t*)field); cJSON_AddStringToObject(root,p->Name,Buffer); break;
                 default: GAVEN_ASSERT(0,"Unsupported property type for serialization");
             }

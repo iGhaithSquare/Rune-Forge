@@ -21,7 +21,8 @@ typedef enum {
     PROPERTY_TYPE_FLOAT,
     PROPERTY_TYPE_STRING,
     PROPERTY_TYPE_DOUBLE,
-    PROPERTY_TYPE_SIZET
+    PROPERTY_TYPE_SIZET,
+    PROPERTY_TYPE_ENTITY
 }property_types;
 typedef  struct property_info{
     const char* Name;
