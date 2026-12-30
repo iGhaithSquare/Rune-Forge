@@ -53,8 +53,10 @@ type_info* create_type_entity2d(){
         .Render=NULL,
         .OnEvent=NULL,
         .Free_Type=free_type_entity,
-        .Properties=Entity2D_Props,
-        .Property_Count=3,
+        .Global_Properties=Entity2D_Props,
+        .Global_Property_Count=3,
+        .Local_Properties=NULL,
+        .Local_Property_Count=0,
         .Flags=0
     };
     return Type_Entity2D;

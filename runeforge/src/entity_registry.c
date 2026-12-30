@@ -64,6 +64,7 @@ void render_entities(entity_registry* Self){
 }
 void serialize_entity(cJSON* root, entity* Entity,uint8_t is_Local){
     type_info *t =Entity->Type;
+    uint8_t is_root=(Entity->Registry->Root==Entity)?1:0;
     char Buffer[sizeof(size_t)*3+1];
     cJSON_AddStringToObject(root,"Type",Entity->Type->Name);
     cJSON_AddStringToObject(root,"Name",Entity->Name);
@@ -74,8 +75,23 @@ void serialize_entity(cJSON* root, entity* Entity,uint8_t is_Local){
         snprintf(Buffer,sizeof(Buffer),"%zu",Entity->Global_ID);
     cJSON_AddStringToObject(root,"ID",Buffer);
     while(t){
-        for(size_t i=0;i<t->Property_Count;i++){
-            property_info* p =&t->Properties[i];
+        if(is_root){
+            for(size_t i=0;i<t->Local_Property_Count;i++){
+                property_info* p =&t->Local_Properties[i];
+                void *field=(char*)Entity+p->Usage;
+                switch(p->Type){
+                    case PROPERTY_TYPE_INT: cJSON_AddNumberToObject(root,p->Name,(double)*(int*)field); break;
+                    case PROPERTY_TYPE_FLOAT: cJSON_AddNumberToObject(root,p->Name,(double)*(float*)field);break;
+                    case PROPERTY_TYPE_STRING:  cJSON_AddStringToObject(root,p->Name,*(char**)field);break;
+                    case PROPERTY_TYPE_DOUBLE: cJSON_AddNumberToObject(root,p->Name,*(double *)field);break;
+                    case PROPERTY_TYPE_ENTITY:
+                    case PROPERTY_TYPE_SIZET: snprintf(Buffer,sizeof(Buffer),"%zu",*(size_t*)field); cJSON_AddStringToObject(root,p->Name,Buffer); break;
+                    default: GAVEN_ASSERT(0,"Unsupported property type for serialization");
+                }
+            }
+        }
+        for(size_t i=0;i<t->Global_Property_Count;i++){
+            property_info* p =&t->Global_Properties[i];
             void *field=(char*)Entity+p->Usage;
             switch(p->Type){
                 case PROPERTY_TYPE_INT: cJSON_AddNumberToObject(root,p->Name,(double)*(int*)field); break;

@@ -1,8 +1,5 @@
 #include "type_entity.h"
 #include <stdlib.h>
-static property_info Entity_Props[] = {
-    
-};
 //must have equivalent function in the game for the game types
 void free_type_entity(type_info* Type){
     free(Type);
@@ -20,8 +17,10 @@ type_info* create_type_entity(){
         .Render=NULL,
         .OnEvent=NULL,
         .Free_Type=free_type_entity,
-        .Properties=Entity_Props,
-        .Property_Count=0,
+        .Global_Properties=NULL,
+        .Global_Property_Count=0,
+        .Local_Properties=NULL,
+        .Local_Property_Count=0,
         .Flags=0
     };
     return Type_Entity;

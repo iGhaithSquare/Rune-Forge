@@ -192,11 +192,12 @@ entity* get_entity_local_id(entity_registry* Registry,entity* Parent,size_t ID){
 
 void deserialize_into_entity(const char* path,entity* Entity){
     FILE *f = fopen(path,"r");
-    GAVEN_ASSERT(f,"Failed to open file %s",path);
     size_t cap=0;
     size_t size=0;
     char* buffer=NULL;
     size_t n=0;
+    type_info* t=Entity->Type;
+    GAVEN_ASSERT(f,"Failed to open file %s",path);
     do{
         size+=n;
         if(size>=cap){
@@ -230,7 +231,30 @@ void deserialize_into_entity(const char* path,entity* Entity){
             }
         }
     }
-    //todo local and global variables
+    
+    while(t){
+        for(size_t i=0;i<t->Local_Property_Count;i++){
+            property_info* p=&t->Local_Properties[i];
+            cJSON* item = cJSON_GetObjectItem(obj,p->Name);
+            if(!item) continue;
+            void *field=(char*)Entity+p->Usage;
+            switch(p->Type){
+                case PROPERTY_TYPE_INT: *(int*)field=item->valueint; break;
+                case PROPERTY_TYPE_FLOAT: *(float*)field=(float)item->valuedouble; break;
+                case PROPERTY_TYPE_STRING:  
+                    char** str=(char**)field;
+                    char* value=cJSON_IsString(item)?item->valuestring:"";
+                    *str=strdup(value);
+                    GAVEN_ASSERT(*str,"Couldnt allocate memory to property type %s",p->Name);
+                    break;
+                case PROPERTY_TYPE_DOUBLE: *(double*)field=item->valuedouble; break;
+                case PROPERTY_TYPE_ENTITY:
+                case PROPERTY_TYPE_SIZET:   *(size_t*)field=item?(size_t)strtoull(item->valuestring,NULL,10):0; break;
+                default: GAVEN_ASSERT(0,"Unsupported property type for deserialization");
+            }
+        }
+        t=t->Parent;
+    }
     cJSON_Delete(root);
 }
 //todo guard against infinite recursion
@@ -478,8 +502,12 @@ entity* deserialize_entity(cJSON* root, entity* Parent,entity_registry *Registry
     cJSON* path_item =cJSON_GetObjectItem(root,"Path");
     cJSON* id_item =cJSON_GetObjectItem(root,"ID");
     if(!type_item||!name_item||!path_item) return NULL;
-    char* Path =path_item->valuestring[0]?strdup(path_item->valuestring):NULL;
+    char* Path =path_item->valuestring[0]?path_item->valuestring:NULL;
     entity* E=begin_create_entity(Parent,type_item->valuestring,name_item->valuestring,Path);
+    if(Parent==NULL){
+        GAVEN_ASSERT(Registry,"Root Node entity needs a pointer towards entity registry");
+        E->Registry=Registry;
+    }
     if(is_local){
         E->Global_ID=0;
         E->Local_ID=id_item?(size_t)strtoull(id_item->valuestring,NULL,10):0;
@@ -487,14 +515,10 @@ entity* deserialize_entity(cJSON* root, entity* Parent,entity_registry *Registry
     else{
         E->Global_ID=E->Local_ID=id_item?(size_t)strtoull(id_item->valuestring,NULL,10):0;
     }
-    if(Parent==NULL){
-        GAVEN_ASSERT(Registry,"Root Node entity needs a pointer towards entity registry");
-        E->Registry=Registry;
-    }
     type_info *t =E->Type;
     while(t){
-        for(size_t i=0;i<t->Property_Count;i++){
-            property_info* p=&t->Properties[i];
+        for(size_t i=0;i<t->Global_Property_Count;i++){
+            property_info* p=&t->Global_Properties[i];
             cJSON* item = cJSON_GetObjectItem(root,p->Name);
             if(!item) continue;
             void *field=(char*)E+p->Usage;

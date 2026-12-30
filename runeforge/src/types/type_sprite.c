@@ -23,8 +23,10 @@ type_info* create_type_sprite(){
         .Render=type_sprite_render,
         .OnEvent=NULL,
         .Free_Type=free_type_entity,
-        .Properties=Sprite_Props,
-        .Property_Count=1,
+        .Global_Properties=Sprite_Props,
+        .Global_Property_Count=1,
+        .Local_Properties=NULL,
+        .Local_Property_Count=0,
         .Flags=0
     };
     return Type_Sprite;

@@ -582,8 +582,10 @@ typedef struct type_info{
     void (*Render)(entity* Self); 
     void (*Destroy)(entity* Self);
     void (*Free_Type)(struct type_info* Type);
-    property_info *Properties;
-    size_t Property_Count;
+    property_info *Local_Properties;
+    size_t Local_Property_Count;
+    property_info *Global_Properties;
+    size_t Global_Property_Count;
     type_bucket* Type_Bucket;
     unsigned int Flags;
 }type_info;
