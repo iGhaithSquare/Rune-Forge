@@ -645,6 +645,7 @@ RUNEFORGE_API entity* deserialize_sub_registry(const char* path);
 RUNEFORGE_API entity* deserialize_entity(cJSON* root, entity* Parent,entity_registry *Registry,uint8_t is_local);
 RUNEFORGE_API void register_entity(entity* E);
 RUNEFORGE_API entity* get_entity(size_t ID,entity* Caller);
+RUNEFORGE_API entity* duplicate_entity(entity* E,entity* Parent);
 #endif
 #ifndef ASSET_TYPES_H
 #define ASSET_TYPES_H

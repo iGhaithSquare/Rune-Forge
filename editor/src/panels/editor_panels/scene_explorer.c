@@ -66,6 +66,17 @@ void scene_explorer_delete_button_impl(panel_button* Self){
     panel* P=Self->Base.Parent;
     P->Remove=1;
 }
+void scene_exploerer_duplicate_entity_impl(panel_button* Self){
+    scene_explorer_element* E=(scene_explorer_element*)Self->Button_Data;
+    entity* P=E->Selected_Right->Entity;
+    entity* Entity=duplicate_entity(P,P->Parent);
+    panel* Panel=Self->Base.Parent;
+    inspect_entity(Entity,E->Inspector);
+    E->Selected=NULL;
+    E->Selected_Right=NULL;
+    E->Registry->Version++;
+    Panel->Remove=1;
+}
 void scene_add_child_impl(panel_button* Self){
     scene_add_entity_button *Data=(scene_add_entity_button*)Self->Button_Data;
     entity *e =begin_create_entity(Data->Selected,Data->Type->Name,NULL,NULL);
@@ -303,7 +314,7 @@ void update_scene_explorer_element(panel_element* Self){
                 Node=se->Entities[MY-offset];
             }
             if (Node&&Node->Entity!=se->Registry->Root&&MX>=3&&MX<Node->Text_Sprite.Width+3){
-                panel_button *B1,*B2,*B3,*B4,*B5;
+                panel_button *B1,*B2,*B3,*B4,*B5,*B6;
                 int Count=0;
                 se->Selected_Right=Node;
                 B1=create_panel_button(1,Count++,"Rename",11,se,scene_explorer_show_rename_entity_impl);
@@ -315,10 +326,12 @@ void update_scene_explorer_element(panel_element* Self){
                 else{
                     //add_another_button;
                 }
-                B5=create_panel_button(1,Count++,"Delete",14,se,scene_explorer_delete_button_impl);
+                B5=create_panel_button(1,Count++,"Duplicate",14,se,scene_exploerer_duplicate_entity_impl);
+                B6=create_panel_button(1,Count++,"Delete",11,se,scene_explorer_delete_button_impl);
                 panel* P=create_context_panel("Entity Context",17,Count);
                 add_element_to_panel(P,&B1->Base);
                 add_element_to_panel(P,&B5->Base);
+                add_element_to_panel(P,&B6->Base);
                 if(!se->Selected_Right->Entity->Path){
                     add_element_to_panel(P,&B2->Base);
                     add_element_to_panel(P,&B3->Base);

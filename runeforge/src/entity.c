@@ -561,3 +561,23 @@ entity* get_entity(size_t ID,entity* Caller){
         Caller=Caller->Parent;
     return (Caller==NULL)||(Caller==Reg->Root)?get_entity_global_id(Reg,ID):get_entity_local_id(Reg,Caller,ID);
 }
+
+
+entity* duplicate_entity(entity* E,entity* Parent){
+    size_t i=0;
+    entity* P;
+    type_info* T;
+    if(E==NULL&&Parent==NULL)
+        return NULL;
+    P=begin_create_entity(Parent,E->Type_Name,E->Name,E->Path);
+    memcpy((char*)P+sizeof(entity),(char*)E+sizeof(entity),E->Type->Size-sizeof(entity));
+    if(!E->Path){
+        while(i<E->Count){
+            duplicate_entity(E->Children[i],P);
+            i++;
+        }
+    }
+    register_entity(P);
+    end_create_entity(P);
+    return P;
+}
