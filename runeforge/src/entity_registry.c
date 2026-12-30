@@ -5,8 +5,17 @@
 
 entity_registry* create_entity_registry(void){
     entity_registry *Registry = (entity_registry *)malloc(sizeof(entity_registry));
-    GAVEN_ASSERT(Registry,"Failed to allocate memory to entities registry");
+    GAVEN_ASSERT(Registry,"Failed to allocate memory to entity registry");
+    Registry->Seed=get_time();
     Registry->Root=begin_create_entity(NULL,"Entity","Root",NULL);
+    Registry->Root->Registry=Registry;
+    Registry->Cap=128;
+    Registry->Count=Registry->Deleted=0;
+    Registry->global_Hash=(struct entity_hash_slot*)calloc(Registry->Cap,sizeof(struct entity_hash_slot));
+    GAVEN_ASSERT(Registry->global_Hash,"Failed to allocate memory to entity registry hashtable");
+    Registry->local_Hash=(struct entity_hash_slot*)calloc(Registry->Cap,sizeof(struct entity_hash_slot));
+    GAVEN_ASSERT(Registry->local_Hash,"Failed to allocate memory to entity registry hashtable");
+    register_entity(Registry->Root);
     end_create_entity(Registry->Root);
     Registry->Version=0;
     Registry->Path=NULL;
@@ -17,16 +26,23 @@ void add_entity_to_registry(entity_registry *Registry,entity *Entity){
     Registry->Version++;
 }
 void free_entity(entity_registry *Registry,entity *Entity){
-    free_child(Registry->Root,Entity);
+    free_child(Entity);
     Registry->Version++;
 }
 void destroy_entity_registry(entity_registry* Self){
-    free_child(NULL,Self->Root);
+    free_child(Self->Root);
+    free(Self->global_Hash);
+    free(Self->local_Hash);
     free(Self);
     Self=NULL;
 }
+
 void unload_entity_registry(entity_registry* Self){
-    free_child(NULL,Self->Root);
+    free_child(Self->Root);
+    Self->Count=0;
+    Self->Deleted=0;
+    memset(Self->global_Hash,0,sizeof(struct entity_hash_slot)*Self->Cap);
+    memset(Self->local_Hash,0,sizeof(struct entity_hash_slot)*Self->Cap);
     Self->Root=NULL;
     Self->Version++;
 }
@@ -46,11 +62,17 @@ void entities_on_event(entity_registry* Self,event *Event){
 void render_entities(entity_registry* Self){
     render_entity(Self->Root);
 }
-void serialize_entity(cJSON* root, entity* Entity){
+void serialize_entity(cJSON* root, entity* Entity,uint8_t is_Local){
     type_info *t =Entity->Type;
+    char Buffer[sizeof(size_t)*3+1];
     cJSON_AddStringToObject(root,"Type",Entity->Type->Name);
     cJSON_AddStringToObject(root,"Name",Entity->Name);
     cJSON_AddStringToObject(root,"Path",Entity->Path?Entity->Path:"");
+    if(is_Local)
+        snprintf(Buffer,sizeof(Buffer),"%zu",Entity->Local_ID);
+    else
+        snprintf(Buffer,sizeof(Buffer),"%zu",Entity->Global_ID);
+    cJSON_AddStringToObject(root,"ID",Buffer);
     while(t){
         for(size_t i=0;i<t->Property_Count;i++){
             property_info* p =&t->Properties[i];
@@ -60,7 +82,7 @@ void serialize_entity(cJSON* root, entity* Entity){
                 case PROPERTY_TYPE_FLOAT: cJSON_AddNumberToObject(root,p->Name,(double)*(float*)field);break;
                 case PROPERTY_TYPE_STRING:  cJSON_AddStringToObject(root,p->Name,*(char**)field);break;
                 case PROPERTY_TYPE_DOUBLE: cJSON_AddNumberToObject(root,p->Name,*(double *)field);break;
-                case PROPERTY_TYPE_SIZET:   cJSON_AddNumberToObject(root,p->Name,(double)*(size_t*)field); break;
+                case PROPERTY_TYPE_SIZET: snprintf(Buffer,sizeof(Buffer),"%zu",*(size_t*)field); cJSON_AddStringToObject(root,p->Name,Buffer); break;
                 default: GAVEN_ASSERT(0,"Unsupported property type for serialization");
             }
         }
@@ -71,7 +93,7 @@ void serialize_entity(cJSON* root, entity* Entity){
     if(!Entity->Path)
         for(size_t i=0;i<Entity->Count;i++){
             cJSON* Child=cJSON_CreateObject();
-            serialize_entity(Child,Entity->Children[i]);
+            serialize_entity(Child,Entity->Children[i],1);
             cJSON_AddItemToArray(Children,Child);
         }
     cJSON_AddItemToObject(root,"Children",Children);
@@ -81,7 +103,7 @@ void serialize_entity_registry(const char* path,entity_registry* Entity_Registry
     GAVEN_ASSERT(f,"Failed to open file %s",path);
     cJSON* root = cJSON_CreateObject();
     cJSON* obj=cJSON_CreateObject();
-    serialize_entity(obj,Entity_Registry->Root);
+    serialize_entity(obj,Entity_Registry->Root,0);
     cJSON_AddItemToObject(root,"Root",obj); 
     char* json_string = cJSON_Print(root);
     fputs(json_string,f);
@@ -116,8 +138,9 @@ void deserialize_entity_registry(const char* path,entity_registry* Entity_Regist
     cJSON *root=cJSON_Parse(buffer);
     free(buffer);
     cJSON* obj=cJSON_GetObjectItem(root,"Root");
-    if(Entity_Registry->Root) free_child(NULL,Entity_Registry->Root);
-    Entity_Registry->Root=deserialize_entity(obj,NULL);
+    if(Entity_Registry->Root)
+        unload_entity_registry(Entity_Registry);
+    Entity_Registry->Root=deserialize_entity(obj,NULL,Entity_Registry,0);
     cJSON_Delete(root);
     Entity_Registry->Version++;
 }

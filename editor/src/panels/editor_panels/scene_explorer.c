@@ -58,7 +58,7 @@ void scene_explorer_delete_button_impl(panel_button* Self){
     }
     E->Selected=NULL;
     entity* Entity=E->Selected_Right->Entity;
-    free_child(Entity->Parent,Entity);
+    free_child(Entity);
     E->Selected_Right=NULL;
     E->Registry->Version++;
     panel* P=Self->Base.Parent;
@@ -67,6 +67,7 @@ void scene_explorer_delete_button_impl(panel_button* Self){
 void scene_add_child_impl(panel_button* Self){
     scene_add_entity_button *Data=(scene_add_entity_button*)Self->Button_Data;
     entity *e =begin_create_entity(Data->Selected,Data->Type->Name,NULL,NULL);
+    register_entity(e);
     end_create_entity(e);
     if(Data->Inspector) inspect_entity(e,Data->Inspector);
     Data->Reg->Version++;
@@ -77,6 +78,7 @@ void scene_add_child_impl(panel_button* Self){
 void scene_add_scene_child_impl(panel_button* Self){
     scene_add_scene_button *Data=(scene_add_scene_button*)Self->Button_Data;
     entity *E=begin_create_entity(Data->Selected,NULL,NULL,strdup(Data->Path));
+    register_entity(E);
     end_create_entity(E);
     Data->Reg->Version++;
     panel* P=Self->Base.Parent;
@@ -135,11 +137,8 @@ void scene_explorer_add_subscene_impl(panel_button* Self){
     panel_registry* Reg = Self->Base.Parent->Registry;
     char CPath[512];
     size_t Len=strlen(get_asset_dir());
-    char* Relative=E->Registry->Path+Len;
-    while(*Relative=='/') Relative++;
-    join_path(CPath,sizeof(CPath),"assets",Relative);
     for(i=0;i<Count;i++){
-        if(strcmp(CPath,Scenes[i].Path)==0) continue;
+        if(strcmp(E->Registry->Path,Scenes[i].Path)==0) continue;
         scene_add_scene_button* Button_Data = &E->Add_Scene_Button[i];
         Button_Data->Selected=E->Selected_Right?E->Selected_Right->Entity:E->Registry->Root;
         Button_Data->Reg=E->Registry;
@@ -160,7 +159,7 @@ void save_scene_explorer_make_scene(panel_button* Self){
     scene_expo_make_scene* Data= (scene_expo_make_scene*)Self->Button_Data;
     entity_registry* E=create_entity_registry();
     entity* Ent=Data->Selected;
-    free_child(NULL,E->Root);
+    free_child(E->Root);
     E->Root=Ent;
     char temp[512];
     char scene_file[512];
@@ -213,11 +212,13 @@ void scene_add_subscene_as_child(scene_explorer_element* SE,char* Path){
     if(Path==Reg->Root->Path) return;
     if(SE->Selected){
         E=begin_create_entity(SE->Selected->Entity,NULL,NULL,Path);
+        register_entity(E);
         end_create_entity(E);
         Reg->Version++;
     }
     else{
         E=begin_create_entity(Reg->Root,NULL,NULL,Path);
+        register_entity(E);
         end_create_entity(E);
         Reg->Version++;
     }

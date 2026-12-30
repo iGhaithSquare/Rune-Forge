@@ -3,5 +3,5 @@
 #include "../panel.h"
 #include "../../editor.h"
 panel* create_navbar(editor* Editor);
-void navbar_add_inspector(panel* Self,panel* Inspector);
+void navbar_add_inspector(panel* Self,panel* Inspector);    
 #endif

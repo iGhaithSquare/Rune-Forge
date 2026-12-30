@@ -1,4 +1,4 @@
-#include "entity.h"
+#include "entity_registry.h"
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
@@ -76,6 +76,120 @@ void Destroy_TypeDB(void){
     g_types=NULL;
 }
 
+
+void resize_hashtable(entity_registry* Registry){
+    size_t New_Cap,i,gId,lId;
+    struct entity_hash_slot* Global,*Local,*oGlobal=Registry->global_Hash,*oLocal=Registry->local_Hash;
+    New_Cap=2*Registry->Cap;
+    Global=calloc(New_Cap,sizeof(struct entity_hash_slot));
+    GAVEN_ASSERT(Global,"Failed to allocate memory to entity registry hashtable");
+    Local=calloc(New_Cap,sizeof(struct entity_hash_slot));
+    GAVEN_ASSERT(Local,"Failed to allocate memory to entity registry hashtable");
+    for(i=0;i<Registry->Cap;i++){
+        if(oGlobal[i].State==1){
+            gId=oGlobal[i].Entity->Global_ID;
+            gId&=New_Cap-1;
+            while(Global[gId].State==1)
+                gId=(gId==New_Cap-1)?0:gId+1;
+            Global[gId].Entity=oGlobal[i].Entity;
+            Global[gId].State=1;
+        }
+        if(oLocal[i].State==1){
+            lId=oLocal[i].Entity->Local_ID;
+            lId&=New_Cap-1;
+            while(Local[lId].State==1)
+                lId=(lId==New_Cap-1)?0:lId+1;
+            Local[lId].Entity=oLocal[i].Entity;
+            Local[lId].State=1;
+        }
+    }
+    free(Registry->global_Hash);
+    free(Registry->local_Hash);
+    Registry->global_Hash=Global;
+    Registry->local_Hash=Local;
+    Registry->Count-=Registry->Deleted;
+    Registry->Deleted=0;
+    Registry->Cap=New_Cap;
+}
+void add_entity_to_hashtable(entity* Entity){
+    entity_registry* Reg=Entity->Registry;
+    size_t gId,lId;
+    struct entity_hash_slot* Global,*Local;
+    if(Reg->Count==Reg->Cap)
+        resize_hashtable(Reg);
+    Global=Reg->global_Hash;
+    Local=Reg->local_Hash;
+    gId=Entity->Global_ID&(Reg->Cap-1);
+    lId=Entity->Local_ID&(Reg->Cap-1);
+    while(Global[gId].State!=0)
+        gId=(gId==Reg->Cap-1)?0:gId+1;
+    while(Local[lId].State!=0)
+        lId=(lId==Reg->Cap-1)?0:lId+1;
+    Global[gId].Entity=Local[lId].Entity=Entity;
+    Global[gId].State=Local[lId].State=1;
+    Reg->Count++;
+}
+void remove_entity_from_hashtable(entity_registry* Registry,size_t ID){
+    size_t i,Index=ID&(Registry->Cap-1);
+    entity* E=NULL;
+    struct entity_hash_slot* H=(Registry->global_Hash);
+    for(i=0;i<Registry->Count;i++){
+        if(H[Index].State==0)
+            return;
+        if(H[Index].State==1&&H[Index].Entity->Global_ID==ID){
+            E=H[Index].Entity;
+            H[Index].State=2;
+            break;
+        }
+        Index=(Index==Registry->Cap-1)?0:Index+1;
+    }
+    if(E==NULL){
+        GAVEN_WARN("COULDNT FIND ENTITY OF ID: %zu", ID);
+        return;
+    }
+    H=Registry->local_Hash;
+    Index=E->Local_ID&(Registry->Cap-1);
+    for(i=0;i<Registry->Count;i++){
+        if(H[Index].State==1&&H[Index].Entity==E){
+            H[Index].State=2;
+            break;
+        }
+        Index=(Index==Registry->Cap-1)?0:Index+1;
+    }
+    Registry->Deleted++;
+}
+entity* get_entity_global_id(entity_registry* Registry,size_t ID){
+    size_t i,Index=ID&(Registry->Cap-1);
+    struct entity_hash_slot* H=(Registry->global_Hash);
+    for(i=0;i<Registry->Count;i++){
+        if(H[Index].State==0)
+            return NULL;
+        if(H[Index].State==1&&H[Index].Entity->Global_ID==ID)
+            return H[Index].Entity;
+        Index=(Index==Registry->Cap-1)?0:Index+1;
+    }
+    return NULL;
+}
+entity* get_entity_local_id(entity_registry* Registry,entity* Parent,size_t ID){
+    size_t i,Index=ID&(Registry->Cap-1);
+    struct entity_hash_slot* H=(Registry->local_Hash);
+    entity* E,*P;
+    for(i=0;i<Registry->Count;i++){
+        if(H[Index].State==0)
+            return NULL;
+        E=H[Index].Entity;
+        if(H[Index].State==1&&E->Local_ID==ID){
+            P=E->Parent;
+            while(P&&P!=Parent&&P->Path==NULL)
+                P=P->Parent;
+            if(P==Parent) return E;
+        }
+        Index=(Index==Registry->Cap-1)?0:Index+1;
+    }
+    return NULL;
+}
+
+
 void deserialize_into_entity(const char* path,entity* Entity){
     FILE *f = fopen(path,"r");
     GAVEN_ASSERT(f,"Failed to open file %s",path);
@@ -105,14 +219,14 @@ void deserialize_into_entity(const char* path,entity* Entity){
     free(buffer);
     cJSON* obj=cJSON_GetObjectItem(root,"Root");
     if(Entity->Parent==NULL)
-        deserialize_entity(obj,Entity);
+        deserialize_entity(obj,Entity,NULL,0);
     else{
         cJSON* children =cJSON_GetObjectItem(obj,"Children");    
         if (children&&cJSON_IsArray(children)){
             int child_count=cJSON_GetArraySize(children);
             for (int i =0;i<child_count;i++){
                 cJSON* Child=cJSON_GetArrayItem(children,i);
-                deserialize_entity(Child,Entity);
+                deserialize_entity(Child,Entity,NULL,1);
             }
         }
     }
@@ -163,9 +277,10 @@ entity* begin_create_entity(entity* Parent,const char* Type_Name,const char* Ent
     e->Cap=0;
     GAVEN_ASSERT(e,"Couldnt create entity of type %s",Type_Name);
     e->Type = type;
-        e->Type_Name= strdup(Type_Name);
+    e->Type_Name= strdup(Type_Name);
     e->Name = Entity_Name?strdup(Entity_Name):strdup(Type_Name);
     e->Path=Path;
+    e->Registry=Parent?Parent->Registry:NULL;
     add_entity_child(Parent,e);
     if (Path)
         deserialize_into_entity(Path,e);
@@ -191,27 +306,32 @@ void add_entity_child(entity* Parent,entity* Child){
         GAVEN_ASSERT(temp,"Failed to allocate memory to entities registry");
         Parent->Children=temp;
     }
-    Child->ID=Parent->Count;
     Child->Parent=Parent;
     Parent->Children[Parent->Count++]=Child;
 }
 
-void free_child(entity *Parent,entity *Entity){
+void free_child(entity *Entity){
+    size_t i;
+    entity* Parent;
     if(!Entity)
         return;
+    Parent=Entity->Parent;
     if(Parent){
-        if(Entity->ID>=Parent->Count){
-            GAVEN_WARN("Entity is not in registry");
-            return;
+        for(i=0;i<Parent->Count;i++)
+            if(Parent->Children[i]==Entity)
+                break;
+        if(i!=Parent->Count){
+            Parent->Count--;
+            Parent->Children[i]=Parent->Children[Parent->Count];
+            Parent->Children[Parent->Count]=NULL;
         }
-        Parent->Count--;
-        Parent->Children[Entity->ID]=Parent->Children[Parent->Count];
-        Parent->Children[Entity->ID]->ID=Entity->ID;
-        Parent->Children[Parent->Count]=NULL;
+    }
+    if(Entity->Registry){
+        remove_entity_from_hashtable(Entity->Registry,Entity->Global_ID);
     }
     if(Entity->Children){
         while(Entity->Children[0]){
-            free_child(Entity,Entity->Children[0]);
+            free_child(Entity->Children[0]);
         }
         free(Entity->Children);
     }
@@ -249,7 +369,7 @@ uint8_t poll_entity(entity* Self){
     for(i=0;i<Self->Count;i++){
         entity* E = Self->Children[i];
         if(!TypeDB_Get(E->Type_Name)){
-            free_child(Self,E);
+            free_child(E);
             Check=1;
             E = Self->Children[i];
             if(!E) break;
@@ -342,13 +462,35 @@ void end_create_entity(entity* E){
     if(E->Type->Create)
         E->Type->Create(E);
 }
-entity* deserialize_entity(cJSON* root, entity* Parent){
+void register_entity(entity* E){
+    if(E->Global_ID==0){
+        do{
+            E->Global_ID=random_size_t(&(E->Registry->Seed),1,SIZE_MAX);
+        } while(get_entity_global_id(E->Registry,E->Global_ID));
+    }
+    if(E->Local_ID==0)
+        E->Local_ID=E->Global_ID;
+    add_entity_to_hashtable(E);
+}
+entity* deserialize_entity(cJSON* root, entity* Parent,entity_registry *Registry,uint8_t is_local){
     cJSON* type_item =cJSON_GetObjectItem(root,"Type");
     cJSON* name_item =cJSON_GetObjectItem(root,"Name");
     cJSON* path_item =cJSON_GetObjectItem(root,"Path");
+    cJSON* id_item =cJSON_GetObjectItem(root,"ID");
     if(!type_item||!name_item||!path_item) return NULL;
     char* Path =path_item->valuestring[0]?strdup(path_item->valuestring):NULL;
     entity* E=begin_create_entity(Parent,type_item->valuestring,name_item->valuestring,Path);
+    if(is_local){
+        E->Global_ID=0;
+        E->Local_ID=id_item?(size_t)strtoull(id_item->valuestring,NULL,10):0;
+    }
+    else{
+        E->Global_ID=E->Local_ID=id_item?(size_t)strtoull(id_item->valuestring,NULL,10):0;
+    }
+    if(Parent==NULL){
+        GAVEN_ASSERT(Registry,"Root Node entity needs a pointer towards entity registry");
+        E->Registry=Registry;
+    }
     type_info *t =E->Type;
     while(t){
         for(size_t i=0;i<t->Property_Count;i++){
@@ -366,20 +508,31 @@ entity* deserialize_entity(cJSON* root, entity* Parent){
                     GAVEN_ASSERT(*str,"Couldnt allocate memory to property type %s",p->Name);
                     break;
                 case PROPERTY_TYPE_DOUBLE: *(double*)field=item->valuedouble; break;
-                case PROPERTY_TYPE_SIZET:   *(size_t*)field=(size_t)item->valuedouble; break;
+                case PROPERTY_TYPE_SIZET:   *(size_t*)field=item?(size_t)strtoull(item->valuestring,NULL,10):0; break;
                 default: GAVEN_ASSERT(0,"Unsupported property type for deserialization");
             }
         }
         t=t->Parent;
     }
-    cJSON* children =cJSON_GetObjectItem(root,"Children");
-    if (children&&cJSON_IsArray(children)){
-        int child_count=cJSON_GetArraySize(children);
-        for (int i =0;i<child_count;i++){
-            cJSON* Child=cJSON_GetArrayItem(children,i);
-            deserialize_entity(Child,E);
+    register_entity(E);
+    if(!Path){
+        cJSON* children =cJSON_GetObjectItem(root,"Children");
+        if (children&&cJSON_IsArray(children)){
+            int child_count=cJSON_GetArraySize(children);
+            for (int i =0;i<child_count;i++){
+                cJSON* Child=cJSON_GetArrayItem(children,i);
+                deserialize_entity(Child,E,NULL,is_local);
+            }
         }
     }
     end_create_entity(E);
     return E;
+}
+entity* get_entity(size_t ID,entity* Caller){
+    entity_registry* Reg;
+    if(Caller==NULL||Caller->Registry==NULL) return NULL;
+    Reg=Caller->Registry;
+    while(Caller!=NULL&&Caller->Path==NULL)
+        Caller=Caller->Parent;
+    return (Caller==NULL)||(Caller==Reg->Root)?get_entity_global_id(Reg,ID):get_entity_local_id(Reg,Caller,ID);
 }

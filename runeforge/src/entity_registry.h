@@ -2,12 +2,6 @@
 #define ENTITY_REGISTRY_H
 #include <runewall.h>
 #include "entity.h"
-typedef struct entity_registry entity_registry;
-struct entity_registry{
-    entity* Root;
-    char* Path;
-    size_t Version;
-};
 void entities_on_event(entity_registry* Self,event* Event);
 RUNEFORGE_API entity_registry* create_entity_registry(void);
 RUNEFORGE_API void add_entity_to_registry(entity_registry *Registry,entity *Entity);

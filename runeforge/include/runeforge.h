@@ -550,6 +550,8 @@ create_layer_phase(render_end,8);
 #endif
 #ifndef ENTITY_H
 #define ENTITY_H
+
+typedef struct entity_registry entity_registry;
 typedef struct entity entity;
 typedef enum {
     PROPERTY_TYPE_INT,
@@ -581,8 +583,8 @@ typedef struct type_info{
     void (*Free_Type)(struct type_info* Type);
     property_info *Properties;
     size_t Property_Count;
-    unsigned Flags;
     type_bucket* Type_Bucket;
+    unsigned int Flags;
 }type_info;
 
 typedef struct type_bucket{
@@ -594,7 +596,8 @@ typedef struct type_bucket{
 }type_bucket;
 //todo one single typeinfo that handles all the property arrays confounded with the type
 struct entity{
-    size_t ID;
+    size_t Local_ID;
+    size_t Global_ID;
     type_info *Type;
     char* Type_Name;
     char *Name;
@@ -603,11 +606,28 @@ struct entity{
     size_t Count;
     size_t Cap;
     entity* Parent;
+    entity_registry *Registry;
+};
+
+struct entity_hash_slot{
+    entity* Entity;
+    uint8_t State;
+};
+struct entity_registry{
+    entity* Root;
+    struct entity_hash_slot* global_Hash;
+    struct entity_hash_slot* local_Hash;
+    size_t Count;
+    size_t Deleted;
+    size_t Cap;
+    char* Path;
+    size_t Version;
+    uint64_t Seed;
 };
 RUNEFORGE_API entity* begin_create_entity(entity* Parent,const char* Type_Name,const char* Entity_Name,char *Path);
 RUNEFORGE_API void end_create_entity(entity* E);
 RUNEFORGE_API void add_entity_child(entity* Parent,entity* Child);
-RUNEFORGE_API void free_child(entity *Parent,entity *Entity);
+RUNEFORGE_API void free_child(entity *Entity);
 RUNEFORGE_API uint8_t poll_entity(entity * Self);
 RUNEFORGE_API void update_entity(entity * Self,double deltaTime);
 RUNEFORGE_API void entity_on_event(entity* Self,event *Event);
@@ -619,7 +639,9 @@ RUNEFORGE_API type_bucket** Get_Entity_Types(size_t* Count);
 RUNEFORGE_API void TypeDB_Clear(void);
 RUNEFORGE_API type_info* TypeDB_Get(const char* name);
 RUNEFORGE_API entity* deserialize_sub_registry(const char* path);
-RUNEFORGE_API entity* deserialize_entity(cJSON* root, entity* Parent);
+RUNEFORGE_API entity* deserialize_entity(cJSON* root, entity* Parent,entity_registry *Registry,uint8_t is_local);
+RUNEFORGE_API void register_entity(entity* E);
+RUNEFORGE_API entity* get_entity(size_t ID,entity* Caller);
 #endif
 #ifndef ASSET_TYPES_H
 #define ASSET_TYPES_H
@@ -632,13 +654,6 @@ typedef enum asset_type {
 #ifndef ENTITY_REGISTRY_H
 #define ENTITY_REGISTRY_H
 
-typedef struct entity_registry entity_registry;
-struct entity_registry{
-    entity* Root;
-    char* Path;
-    size_t Version;
-};
-void entities_on_event(entity_registry* Self,event* Event);
 RUNEFORGE_API entity_registry* create_entity_registry(void);
 RUNEFORGE_API void add_entity_to_registry(entity_registry *Registry,entity *Entity);
 RUNEFORGE_API void poll_entities(entity_registry* Self);

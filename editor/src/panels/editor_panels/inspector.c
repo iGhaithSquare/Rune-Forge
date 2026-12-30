@@ -261,7 +261,7 @@ void inspect_entity(entity* Entity,panel* Inspector_Panel){
     I->Has_Selection=1;
     I->Inspected_Type=0;
     char buffer[128];
-    snprintf(buffer,sizeof(buffer),"ID: %zu",Entity->ID);
+    snprintf(buffer,sizeof(buffer),"ID: %zu",Entity->Global_ID);
     add_inspector_ui(I,buffer,"",NULL,-1);
     add_inspector_ui(I,"","",NULL,-1);
     type_info *Info=Entity->Type;
