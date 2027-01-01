@@ -581,3 +581,46 @@ entity* duplicate_entity(entity* E,entity* Parent){
     end_create_entity(P);
     return P;
 }
+void recursive_local_entity_rehashing(entity* Entity,entity* Scene_Root,entity_registry* Registry){
+    size_t i;
+    if(Entity==NULL) return;
+    remove_entity_from_hashtable(Registry,Entity->Global_ID);
+    while(get_entity_local_id(Registry,Scene_Root,Entity->Local_ID))
+        Entity->Local_ID=random_size_t(&(Registry->Seed),1,SIZE_MAX);
+    add_entity_to_hashtable(Entity);
+    if(Entity->Path==NULL)
+        for(i=0;i<Entity->Count;i++)
+            recursive_local_entity_rehashing(Entity->Children[i],Scene_Root,Registry);
+}
+void reparent_entity(entity* Entity,entity* New_Parent){
+    entity *Parent,*P,*Q;
+    size_t i;
+    if(!Entity||!New_Parent||Entity->Parent==NULL||Entity->Parent==New_Parent||Entity==New_Parent) return;
+    Parent=New_Parent;
+    while(Parent!=NULL&&Parent->Path==NULL){
+        Parent=Parent->Parent;
+        if(Parent==Entity) return;
+    }
+    Q=Entity->Parent;
+    for(i=0;i<Q->Count;i++)
+        if(Q->Children[i]==Entity)
+            break;
+    if(i!=Q->Count){
+        Q->Count--;
+        Q->Children[i]=Q->Children[Q->Count];
+        Q->Children[Q->Count]=NULL;
+    }
+    else return;
+    if(Parent!=NULL&&Parent->Parent!=NULL){
+        P=Entity->Parent;
+        while(P!=NULL&&P->Path==NULL)
+            P=P->Parent;    
+        add_entity_child(New_Parent,Entity);
+        if(P!=Parent){
+            recursive_local_entity_rehashing(Entity,Parent,Entity->Registry);
+        }
+    }
+    else
+        add_entity_child(New_Parent,Entity);
+    Entity->Registry->Version++;
+}

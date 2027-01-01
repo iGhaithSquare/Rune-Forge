@@ -378,6 +378,9 @@ void update_scene_explorer_element(panel_element* Self){
             case PAYLOAD_TYPE_SCENE:
                 scene_add_subscene_as_child(se,Panel->Payload.Data);
                 break;
+            case PAYLOAD_TYPE_ENTITY:
+                reparent_entity((entity*)Panel->Payload.Data,Node->Entity);
+                break;
             default:
                 break;
         }

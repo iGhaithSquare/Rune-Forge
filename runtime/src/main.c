@@ -49,7 +49,8 @@ void runtime_read_config(const char* Path){
     char temp2[512];
     snprintf(Project_Root_Path,sizeof(Project_Root_Path),"%s",Project_File_Path);
     char *Last_Slash=strrchr(Project_Root_Path,'/');
-    if(Last_Slash!=NULL) *Last_Slash='\0';
+    if (Last_Slash) *Last_Slash='\0';
+    else snprintf(Project_Root_Path,sizeof(Project_Root_Path),"");
     while(fgets(line,sizeof(line),f)){
         if(strncmp(line,"name=",5)==0){
             strcpy(name,line+5);

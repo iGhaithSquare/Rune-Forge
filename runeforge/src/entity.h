@@ -109,4 +109,5 @@ RUNEFORGE_API entity* deserialize_entity(cJSON* root, entity* Parent,entity_regi
 RUNEFORGE_API void register_entity(entity* E);
 RUNEFORGE_API entity* get_entity(size_t ID,entity* Caller);
 RUNEFORGE_API entity* duplicate_entity(entity* E,entity* Parent);
+RUNEFORGE_API void reparent_entity(entity* Entity,entity* New_Parent);
 #endif
